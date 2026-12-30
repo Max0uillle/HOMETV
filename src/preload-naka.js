@@ -8,6 +8,11 @@ if (window.top === window) {
   const env = m => ipcRenderer.send('naka', m), borne = (v, a, b) => Math.max(a, Math.min(b, v));
   const boite = css => { const d = document.createElement('div'); d.setAttribute('popover', 'manual'); d.style.cssText = 'all:initial;position:fixed;inset:auto;margin:0;border:0;padding:0;background:none;pointer-events:none;z-index:2147483647;box-sizing:border-box;' + css; document.documentElement.append(d); return d; };
   const montrer = d => { try { if (d.matches(':popover-open')) d.hidePopover(); d.showPopover(); } catch {} d.style.display = 'block'; };
+  // La flèche de Windows ne s'affiche que si une vraie souris bouge ; sinon le rond de HOMETV suffit.
+  const feuille = new CSSStyleSheet(); let tS, injecte = 0, sx = -1, sy = -1;
+  const fleche = on => { feuille.replaceSync(on ? '' : '*,*::before,*::after{cursor:none!important}'); }; fleche(false);
+  const poser = () => { if (!document.adoptedStyleSheets.includes(feuille)) document.adoptedStyleSheets = [...document.adoptedStyleSheets, feuille]; }; poser(); addEventListener('DOMContentLoaded', poser);
+  addEventListener('mousemove', e => { const d = Math.abs(e.screenX - sx) + Math.abs(e.screenY - sy); sx = e.screenX; sy = e.screenY; if (d < 3) return; setTimeout(() => { if (Date.now() - injecte < 200) return; fleche(true); clearTimeout(tS); tS = setTimeout(() => fleche(false), 3000); }, 60); }, true);
   const pret = () => { if (cadre && cadre.isConnected) return; cadre = boite('border:4px solid #fff;border-radius:14px;box-shadow:0 0 0 3px #1f49e0,0 0 28px #5d86ff;transition:left .1s,top .1s,width .1s,height .1s;display:none'); curseur = boite('width:28px;height:28px;border-radius:50%;background:#1f49e0cc;border:3px solid #fff;box-shadow:0 2px 10px #000;transform:translate(-50%,-50%);display:none'); bulle = boite('right:28px;top:28px;padding:14px 20px;border-radius:14px;background:#0c1330f5;color:#fff;font:500 20px sans-serif;display:none'); };
   const champ = e => !!e && (e.isContentEditable || e.tagName === 'TEXTAREA' || (e.tagName === 'INPUT' && !/^(button|submit|checkbox|radio|range|file|image|reset|color)$/i.test(e.type)));
   const actif = () => { let a = document.activeElement; while (a && a.shadowRoot && a.shadowRoot.activeElement) a = a.shadowRoot.activeElement; return a; };
@@ -89,7 +94,7 @@ if (window.top === window) {
     if (m.commandes === false) finCommandes();
     if (m.page) { const s = m.page === 'bas' ? 1 : -1; defile = 1; defilant().scrollBy({ top: s * innerHeight * 0.75, behavior: 'smooth' }); setTimeout(() => { if (el && !dedans(el.getBoundingClientRect())) { el = null; place(); } }, 500); }
     if (m.defile) { defile = 1; if (el && !dedans(el.getBoundingClientRect())) { el = null; place(); } }
-    if (m.curseur) { modeCroix = false; const [x, y] = m.curseur, t = cliquable(sousPoint(x, y)); if (el !== t) { el = t; if (t) { place(); montrer(cadre); } else cadre.style.display = 'none'; montrer(curseur); } if (curseur.style.display === 'none') montrer(curseur); curseur.style.left = x + 'px'; curseur.style.top = y + 'px'; clearTimeout(tc); tc = setTimeout(() => { curseur.style.display = 'none'; if (!modeCroix) { cadre.style.display = 'none'; el = null; } }, 4000); }
+    if (m.curseur) { injecte = Date.now(); fleche(false); modeCroix = false; const [x, y] = m.curseur, t = cliquable(sousPoint(x, y)); if (el !== t) { el = t; if (t) { place(); montrer(cadre); } else cadre.style.display = 'none'; montrer(curseur); } if (curseur.style.display === 'none') montrer(curseur); curseur.style.left = x + 'px'; curseur.style.top = y + 'px'; clearTimeout(tc); tc = setTimeout(() => { curseur.style.display = 'none'; if (!modeCroix) { cadre.style.display = 'none'; el = null; } }, 4000); }
     if (m.taper) { const [x, y] = m.taper; dernierAppui = Date.now(); env({ clic: aimant(x, y) || { x, y } }); dernier = false; setTimeout(ecrit, 150); }
     if (m.montrer) { const a = actif(); if (champ(a)) a.scrollIntoView({ block: 'center' }); }
     if (m.message) { bulle.textContent = m.message; montrer(bulle); clearTimeout(tb); tb = setTimeout(() => { bulle.style.display = 'none'; }, 2200); }

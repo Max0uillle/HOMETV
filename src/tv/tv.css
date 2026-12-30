@@ -1,4 +1,4 @@
-body{overflow:hidden;background:#000;cursor:none;display:grid;place-items:center}
+*{cursor:none!important}body{overflow:hidden;background:#000;display:grid;place-items:center}
 #tv{container-type:size;position:relative;width:min(100vw,177.78vh);height:min(56.25vw,100vh);overflow:hidden;background:#070a14;--c:#1f49e0}
 #tv>*{font-size:1.75cqw;line-height:1.35}
 .lueur{position:absolute;inset:0;background:radial-gradient(60% 90% at 82% 25%,color-mix(in srgb,var(--c) 50%,transparent),transparent 70%),radial-gradient(50% 70% at 5% 110%,#2747c955,transparent)}

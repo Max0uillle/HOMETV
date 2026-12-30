@@ -66,6 +66,17 @@ let elan = 0; page.addEventListener('pointerdown', e => { elan = 0; const q = e.
 page.addEventListener('pointermove', e => { if (glisse && glisse.id === e.pointerId) { const y = e.clientY - glisse.y, t = performance.now(), dt = Math.max(1, t - glisse.t); glisse.y = e.clientY; glisse.t = t; scr += y * 4; glisse.v = glisse.v * 0.6 + (y * 4 / dt) * 0.4; return; } const d = doigts.get(e.pointerId); if (!d) return; const x = e.clientX - d[0], y = e.clientY - d[1]; doigts.set(e.pointerId, [e.clientX, e.clientY]); bouge += Math.abs(x) + Math.abs(y); if (doigts.size > 1) scr += y * 4; else if (max === 1) { const g = 1.6 + Math.min(2.4, Math.hypot(x, y) / 9); mv[0] += x * g; mv[1] += y * g; } });
 const finDoigt = e => { if (glisse && glisse.id === e.pointerId) { if (performance.now() - glisse.t < 90) elan = Math.max(-9, Math.min(9, glisse.v)); glisse = null; dessiner(); return; } if (doigts.delete(e.pointerId) && !doigts.size && e.type === 'pointerup' && bouge < 9 && max === 1 && Date.now() - parti < 350) faire('clic'); }; for (const t of ['pointerup', 'pointercancel']) { addEventListener(t, lacher); addEventListener(t, finDoigt); }
 setInterval(() => { if (mv[0] || mv[1]) { const m = mv; mv = [0, 0]; faire('pointeur', m); } if (elan) { scr += elan * 24; elan *= 0.93; if (Math.abs(elan) < 0.06) elan = 0; } if (scr) { const s = scr; scr = 0; faire('molette', s); } }, 24);
+// Ouverte depuis l'écran d'accueil, iOS annonce une page trop courte de la hauteur de la barre du haut : on reprend celle de l'écran.
+const racine = document.documentElement, enApp = navigator.standalone === true || matchMedia('(display-mode:standalone)').matches; racine.classList.toggle('app', enApp);
+function cadrer() {
+  const vv = visualViewport, a = document.activeElement, champ = a && a.matches('input:not([type=file])'), vu = vv ? vv.height * vv.scale : innerHeight, ecrit = !!champ && screen.height - vu > 240 && innerHeight > innerWidth;
+  racine.classList.toggle('ecrit', ecrit); const manque = screen.height - innerHeight;
+  const h = ecrit ? vu : enApp && innerHeight > innerWidth && manque > 0 && manque < 110 ? screen.height : 0;
+  if (h) racine.style.setProperty('--haut', Math.round(h) + 'px'); else racine.style.removeProperty('--haut');
+  if (scrollY) scrollTo(0, 0);
+}
+for (const t of ['resize', 'orientationchange', 'pageshow', 'focusin', 'focusout']) addEventListener(t, () => { cadrer(); setTimeout(cadrer, 350); });
+if (window.visualViewport) visualViewport.addEventListener('resize', cadrer); cadrer();
 // Clavier de l'iPhone : on envoie seulement ce qui change, corrections automatiques comprises.
 let avant = []; const kb = $('kb'); kb.addEventListener('input', () => { const a = [...kb.value]; let k = 0; while (k < a.length && k < avant.length && a[k] === avant[k]) k++; const m = { suppr: avant.length - k, ajout: a.slice(k).join('') }; avant = a; if (m.suppr || m.ajout) faire('texte', m); });
 const valide = () => { kb.value = ''; avant = []; faire('entree'); }; kb.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); valide(); } else if (e.key === 'Backspace' && !kb.value) faire('texte', { suppr: 1, ajout: '' }); }); kb.addEventListener('blur', () => { kb.value = ''; avant = []; }); $('valider').addEventListener('pointerdown', e => e.preventDefault()); $('valider').addEventListener('click', valide);
