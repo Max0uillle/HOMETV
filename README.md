@@ -2,7 +2,7 @@
 
 Transforme un PC Windows en console de salon : interface TV à la manette et télécommande sur iPhone.
 
-**[Télécharger HOMETV pour Windows](https://github.com/Max0uillle/HOMETV/releases/latest/download/HOMETV-Setup.exe)**
+**[Télécharger HOMETV pour Windows](https://github.com/Max0uillle/HOMETV/releases/download/v0.1.0/HOMETV-Setup-0.1.0.exe)**
 
 L'application se met ensuite à jour toute seule. Voir le [guide d'installation](GUIDE-INSTALLATION.md).
 

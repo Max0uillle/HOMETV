@@ -1,6 +1,6 @@
 # Installer HOMETV
 
-L'installateur est [HOMETV-Setup.exe](https://github.com/Max0uillle/HOMETV/releases/latest/download/HOMETV-Setup.exe). Une fois installé, HOMETV démarre avec Windows et **éteint ou redémarre vraiment** l'ordinateur où il est installé. En version de test, c'était seulement simulé.
+L'installateur est [HOMETV-Setup-0.1.0.exe](https://github.com/Max0uillle/HOMETV/releases/download/v0.1.0/HOMETV-Setup-0.1.0.exe). Une fois installé, HOMETV démarre avec Windows et **éteint ou redémarre vraiment** l'ordinateur où il est installé. En version de test, c'était seulement simulé.
 
 ## 1. Préparer la machine virtuelle
 
@@ -14,7 +14,7 @@ L'installateur est [HOMETV-Setup.exe](https://github.com/Max0uillle/HOMETV/relea
 
 ## 2. Installer HOMETV dans la machine virtuelle
 
-1. **Périphériques › Glisser-déposer › Hôte vers invité**, puis glisse `HOMETV-Setup.exe` sur le bureau de la machine. Si ça ne marche pas, utilise un dossier partagé.
+1. **Périphériques › Glisser-déposer › Hôte vers invité**, puis glisse `HOMETV-Setup-0.1.0.exe` sur le bureau de la machine. Si ça ne marche pas, utilise un dossier partagé.
 2. Lance-le. Windows peut afficher « Windows a protégé votre ordinateur », car l'application n'est pas signée : **Informations complémentaires › Exécuter quand même**.
 3. Si le pare-feu demande une autorisation, accepte pour les **réseaux privés**. Vérifie aussi que le réseau est réglé sur « Privé » (Paramètres › Réseau et Internet).
 
