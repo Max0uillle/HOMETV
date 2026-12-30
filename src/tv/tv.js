@@ -85,7 +85,7 @@ function toucheOsk(a) { if (E.telephone) return a === 'ok' ? valider() : a === '
   if (osk) dessinerOsk(); }
 
 // Curseur envoyé par l'iPhone ou le stick.
-let cx = .5, cy = .5, tC; function pointer(x, y) { const r = $('tv').getBoundingClientRect(); cx = Math.max(0, Math.min(.995, cx + x / r.width)); cy = Math.max(0, Math.min(.995, cy + y / r.height)); $('cur').style.left = cx * 100 + '%'; $('cur').style.top = cy * 100 + '%'; $('cur').hidden = false; clearTimeout(tC); tC = setTimeout(() => { $('cur').hidden = true; }, 5000); }
+let cx = .5, cy = .5, tC; function pointer(x, y) { const r = $('tv').getBoundingClientRect(); if (!r.width || !r.height) return; cx = Math.max(0, Math.min(.995, cx + x / r.width)); cy = Math.max(0, Math.min(.995, cy + y / r.height)); $('cur').style.left = cx * 100 + '%'; $('cur').style.top = cy * 100 + '%'; $('cur').hidden = false; clearTimeout(tC); tC = setTimeout(() => { $('cur').hidden = true; }, 5000); }
 function clic() { const r = $('tv').getBoundingClientRect(), e = document.elementFromPoint(r.left + cx * r.width, r.top + cy * r.height); if (!e) return; const k = e.closest('#osk button'); if (k && osk) { osk.x = +k.dataset.x; osk.y = +k.dataset.y; return toucheOsk('ok'); } const b = e.closest('.it'); if (b && !osk) { i = [...$('vue').querySelectorAll('.it')].indexOf(b); action('ok'); } }
 document.addEventListener('mousemove', e => { if (Math.abs(e.movementX) + Math.abs(e.movementY) < 2) return; const r = $('tv').getBoundingClientRect(); cx = (e.clientX - r.left) / r.width; cy = (e.clientY - r.top) / r.height; pointer(0, 0); dire('geste'); });
 document.addEventListener('click', clic);

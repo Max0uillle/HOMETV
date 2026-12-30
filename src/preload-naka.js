@@ -12,7 +12,9 @@ if (window.top === window) {
   const feuille = new CSSStyleSheet(); let tS, injecte = 0, sx = -1, sy = -1;
   const fleche = on => { feuille.replaceSync(on ? '' : '*,*::before,*::after{cursor:none!important}'); }; fleche(false);
   const poser = () => { if (!document.adoptedStyleSheets.includes(feuille)) document.adoptedStyleSheets = [...document.adoptedStyleSheets, feuille]; }; poser(); addEventListener('DOMContentLoaded', poser);
-  addEventListener('mousemove', e => { const d = Math.abs(e.screenX - sx) + Math.abs(e.screenY - sy); sx = e.screenX; sy = e.screenY; if (d < 3) return; setTimeout(() => { if (Date.now() - injecte < 200) return; fleche(true); clearTimeout(tS); tS = setTimeout(() => fleche(false), 3000); }, 60); }, true);
+  // Une fenêtre qui se ferme envoie un ou deux faux mouvements : il en faut trois de suite pour croire à une vraie souris.
+  let coups = 0, dernierCoup = 0;
+  addEventListener('mousemove', e => { const x = e.screenX, y = e.screenY; setTimeout(() => { const t = Date.now(); if (t - injecte < 200) { coups = 0; return; } if (Math.abs(x - sx) + Math.abs(y - sy) < 2) return; sx = x; sy = y; coups = t - dernierCoup < 400 ? coups + 1 : 1; dernierCoup = t; if (coups < 3) return; fleche(true); clearTimeout(tS); tS = setTimeout(() => fleche(false), 3000); }, 60); }, true);
   const pret = () => { if (cadre && cadre.isConnected) return; cadre = boite('border:4px solid #fff;border-radius:14px;box-shadow:0 0 0 3px #1f49e0,0 0 28px #5d86ff;transition:left .1s,top .1s,width .1s,height .1s;display:none'); curseur = boite('width:28px;height:28px;border-radius:50%;background:#1f49e0cc;border:3px solid #fff;box-shadow:0 2px 10px #000;transform:translate(-50%,-50%);display:none'); bulle = boite('right:28px;top:28px;padding:14px 20px;border-radius:14px;background:#0c1330f5;color:#fff;font:500 20px sans-serif;display:none'); };
   const champ = e => !!e && (e.isContentEditable || e.tagName === 'TEXTAREA' || (e.tagName === 'INPUT' && !/^(button|submit|checkbox|radio|range|file|image|reset|color)$/i.test(e.type)));
   const actif = () => { let a = document.activeElement; while (a && a.shadowRoot && a.shadowRoot.activeElement) a = a.shadowRoot.activeElement; return a; };
@@ -34,7 +36,7 @@ if (window.top === window) {
     l = l.filter(([e]) => !parents.has(e) || e.matches('a,button,li.is-playable'));
     return l.map(([e, r]) => ({ e, r, f: libre && !!e.closest('header,nav') && !!fixe(e) })).filter(x => !x.f || haut || (el && el.closest('header')));
   }
-  const place = () => { if (!cadre) return; if (!el || !el.isConnected) { cadre.style.display = 'none'; el = null; return; } const r = el.getBoundingClientRect(); Object.assign(cadre.style, { left: r.left - 6 + 'px', top: r.top - 6 + 'px', width: r.width + 12 + 'px', height: r.height + 12 + 'px' }); };
+  const place = () => { if (!cadre) return; if (!el || !el.isConnected) { cadre.style.display = 'none'; el = null; return; } const r = el.getBoundingClientRect(); if (r.width < 2 || r.height < 2) { cadre.style.display = 'none'; el = null; return; } Object.assign(cadre.style, { left: r.left - 6 + 'px', top: r.top - 6 + 'px', width: r.width + 12 + 'px', height: r.height + 12 + 'px' }); };
   const choisir = (e, vite) => { pret(); el = e; curseur.style.display = 'none'; const r = e.getBoundingClientRect(); if (!fixe(e) || couche()) { const m = Math.min(150, innerHeight * 0.18); if (r.top < m || r.bottom > innerHeight - m || r.left < 20 || r.right > innerWidth - 20) e.scrollIntoView({ block: r.height > innerHeight * 0.7 ? 'start' : 'center', inline: 'center', behavior: vite ? 'instant' : 'smooth' }); } place(); montrer(cadre); };
   const defilant = () => { for (let e = sousPoint(innerWidth / 2, innerHeight / 2); e && e !== document.body; e = e.parentElement) if (e.scrollHeight > e.clientHeight + 20 && /auto|scroll/.test(getComputedStyle(e).overflowY)) return e; return document.scrollingElement; };
   const depart = l => { // reprise là où l'on regarde, dans la même colonne si possible
@@ -53,7 +55,7 @@ if (window.top === window) {
     }
     if (best) { choisir(best, vite); if (!V) colonne = cx(best.getBoundingClientRect()); } else if (V && z === document) { if (s < 0) scrollTo({ top: 0, behavior: 'smooth' }); else scrollBy({ top: innerHeight * 0.6, behavior: 'smooth' }); }
   };
-  const appuyer = e => { dernierAppui = Date.now(); const r0 = e.getBoundingClientRect(); if (r0.top < 0 || r0.bottom > innerHeight || r0.left < 0 || r0.right > innerWidth) e.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' }); const r = e.getBoundingClientRect(), x = borne(r.left + r.width / 2, 1, innerWidth - 2), y = borne(r.top + r.height / 2, 1, innerHeight - 2), t = sousPoint(x, y); if (t && !e.contains(t) && !t.contains(e)) e.click(); else env({ clic: { x, y } }); };
+  const appuyer = (e, seul) => { dernierAppui = Date.now(); const r0 = e.getBoundingClientRect(); if (r0.top < 0 || r0.bottom > innerHeight || r0.left < 0 || r0.right > innerWidth) e.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' }); const r = e.getBoundingClientRect(); if (!e.isConnected) return; if (r.width < 2 || r.height < 2) { e.click(); return; } const x = borne(r.left + r.width / 2, 1, innerWidth - 2), y = borne(r.top + r.height / 2, 1, innerHeight - 2), t = sousPoint(x, y); if (t && !e.contains(t) && !t.contains(e)) e.click(); else env({ clic: { x, y, garder: !!seul } }); };
   const ok = () => { modeCroix = true; const r = el && el.isConnected && visible(el); if (!r) { const p = depart(cibles()); if (p) choisir(p.e); return; } if (el.tagName === 'SELECT') { el.focus(); try { el.showPicker(); } catch {} return; } appuyer(el); if (champ(el)) { dernier = false; setTimeout(ecrit, 120); } };
   const cliquable = e => { for (; e && e !== document.body; e = e.parentElement) if (e.matches(SEL) && !e.matches('section,[tabindex]:not(a,button,li,input)')) return e; return null; };
   // Le curseur accroche le bouton le plus proche quand on tape juste à côté.
@@ -73,9 +75,10 @@ if (window.top === window) {
   function suivre() {
     if (!document.body) return; pret(); annonces(); const g = entracte(), p = !g && passer(), v = !g && !couche() && lecteur();
     if (commandes && !lecteur()) finCommandes();
-    const b = g && [...g.querySelectorAll('a,button')].find(e => /regarder la pub|lancer la lecture/i.test(texte(e)));
+    const b = g && [...g.querySelectorAll('a,button')].find(e => /regarder la pub|lancer la lecture/i.test(texte(e)) && visible(e));
     const m = JSON.stringify({ passer: p ? texte(p) : null, lecteur: !!v, pub: b && /regarder la pub/i.test(texte(b)) ? texte(b) : null }); if (m !== dit) { dit = m; env(JSON.parse(m)); }
-    if (b) { const k = texte(b); if (el !== b || cle !== k) { cle = k; choisir(b, true); } if (/lancer la lecture/i.test(k) && !b.disabled && !vues.has(b)) { vues.set(b, true); appuyer(b); } return; } // les pubs, elles, attendent un vrai appui
+    const souris = !modeCroix && curseur.style.display !== 'none'; // au pavé tactile, on ne reprend jamais la main
+    if (b) { const k = texte(b); if (!souris && (cle !== k || !el || !el.isConnected || !visible(el))) { cle = k; choisir(b, true); } if (/lancer la lecture/i.test(k) && !b.disabled && !vues.has(b)) { vues.set(b, true); appuyer(b, true); } return; } // les pubs, elles, attendent un vrai appui
     if (v && !commandes) { if (el) { el = null; place(); } return; }
     const k = location.pathname + '|' + (couche() ? 'c' : ''); if (k !== cle) { cle = k; aPlacer = Date.now(); if (el && !(el.isConnected && racine().contains(el))) el = null; }
     if (el && !el.isConnected) { el = null; place(); if (modeCroix && !aPlacer) aPlacer = Date.now(); } // la page a redessiné l'élément choisi
