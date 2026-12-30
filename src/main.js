@@ -3,6 +3,7 @@ const { app, BrowserWindow, ipcMain, shell, powerSaveBlocker } = require('electr
 const fs = require('fs'), path = require('path'), { spawn } = require('child_process');
 const { pathToFileURL } = require('url'); const QR = require('qrcode');
 const { Pilote } = require('./pilote'), { Fichiers, err } = require('./fichiers'), { Serveur, adresse } = require('./serveur'), { Naka } = require('./naka'), Recalbox = require('./recalbox'), { suivreMaj } = require('./maj');
+const { decider, limite } = require('./premierplan');
 const { Reglages, detecterRoms, detecterRecomp, disques, dossiers } = require('./reglages');
 const DEV = !app.isPackaged, ESSAI = process.env.HOMETV_ESSAI || '', SIMULE = DEV, GRUB = (DEV && process.env.HOMETV_GRUB) || path.join(process.env.SystemDrive || 'C:', '\\', 'grub2');
 if (DEV) app.setPath('userData', ESSAI || path.join(__dirname, '..', 'donnees-dev'));
@@ -22,7 +23,7 @@ const message = m => { tv({ message: m }); if (naka && etat.mode === 'naka') nak
 const noterReglages = () => noter({ profils: [...reg.v.profils].sort((a, b) => b.vu - a.vu).map(({ id, nom, couleur, photo }) => ({ id, nom, couleur, photo })), recomp: { ...etat.recomp, trouve: !!reg.v.recomp }, reglages: { sons: reg.v.sons, veille: reg.v.veille, demarrage: reg.v.demarrage, roms: reg.v.roms, recomp: reg.v.recomp } });
 const sys = f => path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', f);
 
-async function devant() { if (fen.isMinimized()) fen.restore(); fen.show(); fen.setAlwaysOnTop(true); fen.moveTop(); fen.focus(); fen.setAlwaysOnTop(false); if (!ESSAI) { await entree.dire('devant', String(fen.getNativeWindowHandle().readBigUInt64LE())).catch(() => {}); fen.focus(); } }
+async function devant() { if (fen.isMinimized()) fen.restore(); fen.show(); fen.setAlwaysOnTop(true); fen.moveTop(); fen.focus(); fen.setAlwaysOnTop(false); if (!ESSAI || process.env.HOMETV_PREMIER) { await entree.dire('devant', String(fen.getNativeWindowHandle().readBigUInt64LE())).catch(() => {}); fen.focus(); } }
 async function accueil(ecran = 'accueil') { geste(); naka.cacher(); clavier(false); noter({ mode: 'menu', naka: { ...etat.naka, video: null } }); tv({ aller: ecran }); await devant(); fen.webContents.focus(); }
 function clavier(on) { if (etat.clavier === on) return; noter({ clavier: on }); naka.mettreClavier(on); if (on) fen.webContents.focus(); else if (etat.mode === 'naka' && naka.c) naka.c.focus(); }
 function geste() { dernierGeste = Date.now(); if (etat.enVeille) { noter({ enVeille: false }); return true; } return false; }
@@ -146,7 +147,15 @@ function creerFenetre() {
   w.on('render-process-gone', () => { journal('interface TV relancée'); setTimeout(() => fen.isDestroyed() || w.reload(), 500); });
   fen.on('resize', () => naka && naka.cadrer()); fen.once('ready-to-show', () => { fen.show(); fen.focus(); }); fen.on('closed', () => app.quit());
   // Touche Windows : le menu Démarrer s'ouvre, HOMETV laisse la place au bureau.
-  fen.on('blur', () => setTimeout(async () => { if (ESSAI || fen.isDestroyed() || fen.isFocused() || fen.isMinimized() || etat.mode === 'appli') return; const n = await entree.dire('avant').catch(() => ''); if (/^(StartMenuExperienceHost|SearchHost|SearchApp|ShellExperienceHost)$/i.test(n || '')) { naka.cacher(); if (etat.mode === 'naka') { noter({ mode: 'menu' }); tv({ aller: 'accueil' }); } fen.minimize(); } }, 250));
+  // Une fenêtre que personne n'a demandée ne reste pas devant ; Naka continue pendant ce temps.
+  const encore = limite(), surveille = !ESSAI || !!process.env.HOMETV_PREMIER;
+  fen.on('blur', () => setTimeout(async () => {
+    const passe = () => !surveille || fen.isDestroyed() || fen.isFocused() || fen.isMinimized() || etat.mode === 'appli'; if (passe()) return;
+    const [nom, inactif] = await Promise.all([entree.dire('avant'), entree.dire('inactif')]).catch(() => ['', 0]); if (passe()) return;
+    const quoi = decider({ mode: etat.mode, nom: nom || '', inactif, moi: path.basename(process.execPath, '.exe') });
+    if (quoi === 'bureau') { naka.cacher(); if (etat.mode === 'naka') { noter({ mode: 'menu' }); tv({ aller: 'accueil' }); } fen.minimize(); }
+    if (quoi === 'revenir' && encore()) { journal('premier plan repris à', nom); await devant(); if (etat.mode === 'naka' && !etat.clavier && naka.c) naka.c.focus(); }
+  }, 250));
   naka = new Naka({ fenetre: fen, pleinEcran: !ESSAI, journal, action: a => action(a, 'tv'), page: (id, url) => { const p = reg.v.profils.find(x => x.id === id); if (p && p.page !== url && !/login|connexion|auth|inscription|register/i.test(url)) { p.page = url; clearTimeout(noteAccueil); noteAccueil = setTimeout(() => reg.garder(), 1500); } },
     noter: m => { if (m.erreur) message(m.erreur); if (m.ferme) { message('Naka s’est fermé'); accueil('profils'); } if ('video' in m && JSON.stringify(m.video) !== JSON.stringify(etat.naka.video)) { noter({ naka: { ...etat.naka, video: m.video } }); } if (m.page) { noter({ naka: { ...etat.naka, page: m.page } }); } if ('ecrit' in m && etat.mode === 'naka') { noter({ naka: { ...etat.naka, ecrit: m.ecrit } }); if (m.ecrit && !etat.telephone) clavier(true); } if (m.video && m.video.lit) dernierGeste = Date.now(); } });
   w.on('before-input-event', () => { dernierGeste = Date.now(); }); return w.loadURL(pathToFileURL(page).href);

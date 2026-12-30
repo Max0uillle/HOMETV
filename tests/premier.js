@@ -1,0 +1,8 @@
+// Vraie fenêtre Windows qui s'impose devant HOMETV, puis retour attendu.
+const fs = require('fs'), os = require('os'), path = require('path'), { spawn } = require('child_process'), out = path.join(__dirname, 'images', 'premier'); fs.mkdirSync(out, { recursive: true });
+process.env.HOMETV_ESSAI = fs.mkdtempSync(path.join(os.tmpdir(), 'hometv-pp-')); process.env.HOMETV_PREMIER = '1';
+const { app } = require('electron'), { pret } = require('../src/main.js'), { Pilote } = require('../src/pilote'), f = path.join(out, 'resultat.txt'); fs.writeFileSync(f, ''); const ecrit = m => fs.appendFileSync(f, m + '\n'), wait = ms => new Promise(r => setTimeout(r, ms)); let intrus;
+const fin = c => { if (intrus) intrus.kill(); app.exit(c); }; setTimeout(() => { ecrit('TROP LONG'); fin(2); }, 28000);
+pret.then(async ({ fen, etat }) => { const p = new Pilote('entree'); await wait(1500); fen.focus(); await wait(800); ecrit('inactif ' + await p.dire('inactif') + ' ms, devant ' + await p.dire('avant') + ', focus ' + fen.isFocused());
+  let perdu = false; fen.on('blur', () => { perdu = true; }); intrus = spawn(path.join(process.env.SystemRoot, 'System32', 'charmap.exe'), { stdio: 'ignore' }); for (let k = 0; k < 24 && !(perdu && fen.isFocused()); k++) await wait(250);
+  const n = await p.dire('avant'); ecrit((perdu && fen.isFocused() && etat.mode === 'menu' ? 'OK   ' : 'NON  ') + 'revenu devant : perdu=' + perdu + ' focus=' + fen.isFocused() + ' devant=' + n); const j = path.join(process.env.HOMETV_ESSAI, 'journal.txt'); ecrit(fs.existsSync(j) ? fs.readFileSync(j, 'utf8').trim().slice(-300) : 'journal vide'); p.arreter(); fin(0); }).catch(e => { ecrit('PLANTAGE ' + e.stack); fin(3); });

@@ -40,6 +40,10 @@ public static class Entree {
   public static void Bouge(int x, int y) { M(x, y, 0, 1); }
   public static void Clic() { M(0, 0, 0, 2); M(0, 0, 0, 4); }
   public static void Molette(int d) { M(0, 0, unchecked((uint)d), 0x800); }
+  [StructLayout(LayoutKind.Sequential)] struct LI { public uint t; public uint d; }
+  [DllImport("user32.dll")] static extern bool GetLastInputInfo(ref LI l);
+  [DllImport("kernel32.dll")] static extern uint GetTickCount();
+  public static uint Inactif() { LI l = new LI(); l.t = 8; return GetLastInputInfo(ref l) ? unchecked(GetTickCount() - l.d) : 0; }
   public static uint Avant() { uint p; GetWindowThreadProcessId(GetForegroundWindow(), out p); return p; }
   public static string Liste() { var sb = new StringBuilder(); IntPtr h = CreateToolhelp32Snapshot(2, 0); var e = new PE(); e.size = (uint)Marshal.SizeOf(typeof(PE));
     try { if (P1(h, ref e)) do { sb.Append(e.pid).Append('|').Append(e.ppid).Append('|').Append(e.exe).Append('\n'); } while (P2(h, ref e)); } finally { CloseHandle(h); } return sb.ToString(); }
@@ -109,6 +113,7 @@ while ($null -ne ($ligne = [Console]::In.ReadLine())) {
       'molette' { [Entree]::Molette($q.a) }
       'avant'   { $v = (Get-Process -Id ([Entree]::Avant()) -ErrorAction SilentlyContinue).ProcessName }
       'procs'   { $v = [Entree]::Liste() }
+      'inactif' { $v = [Entree]::Inactif() }
       'devant'  { $v = [Entree]::Devant([IntPtr][long]$q.a) }
       'reprendre' { $v = [Entree]::DevantPids([uint32[]]$q.a) }
       'fermer'  { $v = [Entree]::Fermer([uint32[]]$q.a) }
