@@ -1,0 +1,155 @@
+// HOMETV : application principale. Garde l'état commun à la TV et à l'iPhone.
+const { app, BrowserWindow, ipcMain, shell, powerSaveBlocker } = require('electron');
+const fs = require('fs'), path = require('path'), { spawn } = require('child_process');
+const { pathToFileURL } = require('url'); const QR = require('qrcode');
+const { Pilote } = require('./pilote'), { Fichiers, err } = require('./fichiers'), { Serveur, adresse } = require('./serveur'), { Naka } = require('./naka'), { suivreMaj } = require('./maj');
+const { Reglages, detecterRoms, detecterRecomp, disques, dossiers } = require('./reglages');
+const DEV = !app.isPackaged, ESSAI = process.env.HOMETV_ESSAI || '', SIMULE = DEV;
+if (DEV) app.setPath('userData', ESSAI || path.join(__dirname, '..', 'donnees-dev'));
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion'); app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+const journal = (...m) => { try { const f = path.join(app.getPath('userData'), 'journal.txt'); if (fs.existsSync(f) && fs.statSync(f).size > 1e6) fs.renameSync(f, f + '.ancien'); fs.appendFileSync(f, new Date().toISOString() + ' ' + m.join(' ') + '\n'); } catch {} };
+if (!app.requestSingleInstanceLock()) app.exit(0);
+const debut = Date.now();
+process.on('uncaughtException', e => { journal('plantage', e.stack); if (app.isPackaged && Date.now() - debut > 60000) app.relaunch(); app.exit(1); });
+process.on('unhandledRejection', e => journal('erreur', e && e.stack));
+
+let fen, reg, serveur, naka, maj, veilleur = null, appli = null, dernierGeste = Date.now(), noteAccueil = null;
+const entree = new Pilote('entree'), bt = new Pilote('bt');
+const etat = { mode: 'menu', ecran: { nom: 'accueil', titre: 'Accueil' }, naka: { profil: null, video: null, ecrit: false }, recomp: { ouvert: false, trouve: false }, profils: [], son: null, manettes: 0, bt: { radio: null, liste: [], trouves: [], cherche: false }, dossier: { r: -1, rel: '', items: [] }, transferts: [], reglages: {}, clavier: false, telephone: false, enVeille: false, maj: {}, adresse: '', iphones: 0, version: app.getVersion(), simule: SIMULE };
+const tv = m => { if (fen && !fen.isDestroyed()) fen.webContents.send('tv', m); };
+function noter(p) { Object.assign(etat, p); tv({ etat: p }); if (serveur) serveur.diffuser(p); const actif = etat.recomp.ouvert || !!(etat.naka.video && etat.naka.video.lit); if (actif && veilleur === null) veilleur = powerSaveBlocker.start('prevent-display-sleep'); if (!actif && veilleur !== null) { powerSaveBlocker.stop(veilleur); veilleur = null; } }
+const message = m => { tv({ message: m }); if (naka && etat.mode === 'naka') naka.dire(m); };
+const noterReglages = () => noter({ profils: [...reg.v.profils].sort((a, b) => b.vu - a.vu).map(({ id, nom, couleur, photo }) => ({ id, nom, couleur, photo })), recomp: { ...etat.recomp, trouve: !!reg.v.recomp }, reglages: { sons: reg.v.sons, veille: reg.v.veille, demarrage: reg.v.demarrage, roms: reg.v.roms, recomp: reg.v.recomp } });
+const sys = f => path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', f);
+
+async function devant() { if (fen.isMinimized()) fen.restore(); fen.show(); fen.setAlwaysOnTop(true); fen.moveTop(); fen.focus(); fen.setAlwaysOnTop(false); if (!ESSAI) { await entree.dire('devant', String(fen.getNativeWindowHandle().readBigUInt64LE())).catch(() => {}); fen.focus(); } }
+async function accueil(ecran = 'accueil') { geste(); naka.cacher(); clavier(false); noter({ mode: 'menu', naka: { ...etat.naka, video: null } }); tv({ aller: ecran }); await devant(); fen.webContents.focus(); }
+function clavier(on) { if (etat.clavier === on) return; noter({ clavier: on }); naka.mettreClavier(on); if (on) fen.webContents.focus(); else if (etat.mode === 'naka' && naka.c) naka.c.focus(); }
+function geste() { dernierGeste = Date.now(); if (etat.enVeille) { noter({ enVeille: false }); return true; } return false; }
+
+// Une action vient de la manette, du clavier ou de l'iPhone ; elle va là où la personne se trouve.
+const VK = { haut: 0x26, bas: 0x28, gauche: 0x25, droite: 0x27, ok: 0x0D, retour: 0x1B };
+// Qui pilote ? Avec le téléphone, on écrit sur son clavier : celui de la TV reste fermé.
+function piloter(source) { const tel = source === 'iphone'; if (etat.telephone === tel) return; noter({ telephone: tel }); if (tel && etat.clavier && etat.mode === 'naka') clavier(false); }
+function action(a, source) {
+  piloter(source);
+  if (geste()) return;
+  if (a === 'accueil') return accueil();
+  if (etat.mode === 'menu' || etat.clavier) return tv({ action: a });
+  if (etat.mode === 'naka') { if (a === 'lecture' || a === 'plein') return naka.video(a); if (!VK[a]) return; const s = naka.faire(a); if (s === 'profils') return accueil('profils'); if (s) return volume(s === 'volume+' ? 5 : -5); return; }
+  if (etat.mode === 'appli' && source === 'iphone' && VK[a]) return entree.dire('touche', VK[a]);
+}
+async function lireSon() { try { const [v, m] = await entree.dire('son'); noter({ son: { v, muet: !!m } }); } catch { noter({ son: null }); } }
+async function volume(d) {
+  if (etat.mode === 'appli') { await entree.dire('touche', d > 0 ? 0xAF : 0xAE); return lireSon(); }
+  if (!etat.son) await lireSon(); if (!etat.son) throw err('Aucune sortie audio');
+  const [v, m] = await entree.dire('volume', Math.max(0, Math.min(100, etat.son.v + d))); noter({ son: { v, muet: !!m } }); tv({ volume: true }); if (etat.mode === 'naka') naka.dire('Volume ' + v + ' %');
+}
+
+// RecompLauncher : on suit le lanceur et tous les jeux qu'il ouvre.
+async function processus() { return (await entree.dire('procs')).trim().split('\n').map(l => { const [p, pp, ...n] = l.trim().split('|'); return { p: +p, pp: +pp, n: n.join('|').toLowerCase() }; }); }
+async function lancerRecomp() {
+  if (appli) { noter({ mode: 'appli' }); naka.cacher(); const v = await entree.dire('reprendre', [...appli.pids]); if (!v) { await accueil(); throw err('La fenêtre du jeu est introuvable'); } if (v === 1) fen.minimize(); return; }
+  const exe = reg.v.recomp; if (!exe || !fs.existsSync(exe)) { noterReglages(); throw err('RecompLauncher est introuvable. Choisis son emplacement dans les paramètres.'); }
+  naka.cacher(); clavier(false); const p = spawn(exe, [], { cwd: path.dirname(exe), detached: true, stdio: 'ignore' });
+  await new Promise((ok, non) => { p.once('spawn', ok); p.once('error', () => non(err('RecompLauncher ne démarre pas'))); }); p.unref();
+  const moi = appli = { pids: new Set([p.pid]), nom: path.basename(exe).toLowerCase(), vides: 0, t: Date.now() };
+  noter({ mode: 'appli', recomp: { ...etat.recomp, ouvert: true } }); suivreAppli(moi);
+}
+async function suivreAppli(moi) {
+  while (appli === moi) {
+    await new Promise(r => setTimeout(r, 1200)); let l; try { l = await processus(); } catch { continue; }
+    const vivants = new Map(l.map(x => [x.p, x])), avant = moi.pids; moi.pids = new Set();
+    for (const x of l) if (avant.has(x.p) || x.n === moi.nom) moi.pids.add(x.p);
+    for (let plus = true; plus;) { plus = false; for (const x of l) if (!moi.pids.has(x.p) && (moi.pids.has(x.pp) || (avant.has(x.pp) && !vivants.has(x.pp)))) { moi.pids.add(x.p); plus = true; } }
+    if (moi.pids.size) moi.vides = 0; else if (++moi.vides >= 2) { appli = null; noter({ recomp: { ...etat.recomp, ouvert: false } }); if (etat.mode === 'appli') await accueil(); else if (etat.mode === 'menu') tv({ message: 'RecompLauncher est fermé' }); }
+  }
+}
+
+async function ouvrirDossier(a = {}) { const l = await fichiers.lister(a.r, a.rel); if (l.r === -1 && l.items.length === 1 && !a.haut) return ouvrirDossier({ r: 0, rel: '' }); noter({ dossier: { ...l, choix: a.choix || '' } }); return l; }
+const rafraichir = () => ouvrirDossier({ r: etat.dossier.r, rel: etat.dossier.rel }).catch(() => ouvrirDossier());
+const fichiers = new Fichiers(() => reg.v.roms, p => shell.trashItem(p).catch(() => { throw err('Impossible de mettre à la corbeille'); }));
+async function recevoir(r, rel, nom, taille, flux) {
+  const t = { id: Date.now() + Math.random(), nom, pc: 0 }; let vu = 0; noter({ transferts: [...etat.transferts, t] });
+  try { const n = await fichiers.recevoir(r, rel, nom, taille, flux, o => { if (Date.now() - vu > 300) { vu = Date.now(); t.pc = Math.floor(o / taille * 100); noter({ transferts: [...etat.transferts] }); } }); message(n + ' est arrivé'); return n; }
+  catch (e) { message(nom + ' : ' + (e.clair ? e.message : 'envoi interrompu')); throw e.clair ? e : err('Envoi interrompu'); }
+  finally { noter({ transferts: etat.transferts.filter(x => x !== t) }); rafraichir(); }
+}
+
+const noterBt = p => noter({ bt: { ...etat.bt, ...p } });
+const uniques = l => [...new Map(l.map(x => [x.nom + (x.id.match(/([0-9a-f]{2}:){5}[0-9a-f]{2}$/i) || [x.id])[0], x])).values()];
+async function listerBt() { try { if (etat.bt.radio === null) noterBt({ radio: await bt.dire('btradio', null, 30000) }); if (!etat.bt.radio) return; noterBt({ liste: uniques(await bt.dire('btliste', true, 60000)) }); } catch (e) { journal('bluetooth', e.message); throw err('Le Bluetooth ne répond pas'); } }
+async function chercherBt() { if (etat.bt.cherche) return; if (etat.bt.radio === null) await listerBt(); if (!etat.bt.radio) throw err('Aucun adaptateur Bluetooth sur ce PC'); noterBt({ cherche: true, trouves: [] }); try { noterBt({ trouves: uniques(await bt.dire('btliste', false, 60000)) }); } catch { throw err('La recherche a échoué'); } finally { noterBt({ cherche: false }); } }
+const profil = id => { const p = reg.v.profils.find(x => x.id === id); if (!p) throw err('Profil inconnu'); return p; };
+
+let cumul = 0; function defilerMenu(d) { cumul += d; while (Math.abs(cumul) > 90) { tv({ action: cumul > 0 ? 'haut' : 'bas' }); cumul -= Math.sign(cumul) * 90; } }
+// Commandes ouvertes à la TV et à l'iPhone.
+const COMMUNES = {
+  action: (a, s) => action(String(a), s), accueil: () => accueil(),
+  aller: async a => { if (!['accueil', 'profils', 'fichiers', 'bluetooth', 'parametres', 'alimentation'].includes(a)) return; await accueil(a); },
+  recomp: async (_, s) => { geste(); try { await lancerRecomp(); } catch (e) { if (s === 'iphone') message(e.message); throw e; } },
+  recompFermer: async () => { if (!appli) return; if (!await entree.dire('fermer', [...appli.pids])) throw err('Aucune fenêtre à fermer'); },
+  naka: id => { geste(); const p = profil(id); p.vu = Math.max(...reg.v.profils.map(x => x.vu)) + 1; reg.garder(); noterReglages(); noter({ mode: 'naka', naka: { profil: id, nom: p.nom, video: null, ecrit: false, page: etat.naka.profil === id ? etat.naka.page : null } }); naka.ouvrir(p); devant().then(() => naka.c && naka.c.focus()); },
+  video: a => { if (etat.mode === 'naka' && ['lecture', 'avance', 'recul', 'plein'].includes(a)) return naka.video(a); },
+  passer: () => { if (etat.mode === 'naka') naka.sauter(); }, page: d => { if (geste()) return; if (etat.mode === 'naka' && !etat.clavier) return naka.page_(d === 'haut' ? 'haut' : 'bas'); return action(d === 'haut' ? 'haut' : 'bas', 'iphone'); },
+  pointeur: a => { if (geste()) return; const [x, y] = (Array.isArray(a) ? a : []).map(v => Math.max(-400, Math.min(400, Number(v) || 0))); if (x === undefined || y === undefined) return; if (etat.mode === 'naka' && !etat.clavier) naka.pointer(x, y); else if (etat.mode === 'appli') return entree.dire('bouge', [Math.round(x), Math.round(y)]); else tv({ pointeur: [x, y] }); },
+  clic: () => { if (geste()) return; if (etat.mode === 'naka' && !etat.clavier) naka.clic(); else if (etat.mode === 'appli') return entree.dire('clic'); else tv({ clic: true }); },
+  molette: d => { d = Math.max(-600, Math.min(600, Number(d) || 0)); if (etat.mode === 'naka') naka.molette(d); else if (etat.mode === 'appli') return entree.dire('molette', Math.round(d)); else defilerMenu(d); },
+  texte: a => { geste(); const n = Math.max(0, Math.min(500, Number(a && a.suppr) || 0)), t = String((a && a.ajout) || '').slice(0, 500); if (etat.mode === 'naka') naka.texte(n, t); else if (etat.mode === 'appli') return (async () => { for (let i = 0; i < n; i++) await entree.dire('touche', 8); if (t) await entree.dire('texte', t); })(); else tv({ texte: { suppr: n, ajout: t } }); },
+  entree: () => { if (etat.mode === 'naka') { naka.touche('Enter'); clavier(false); } else if (etat.mode === 'appli') return entree.dire('touche', 13); else tv({ entree: true }); },
+  volume: d => volume(d > 0 ? 5 : -5),
+  muet: async () => { if (!etat.son) await lireSon(); if (!etat.son) throw err('Aucune sortie audio'); const [v, m] = await entree.dire('muet', !etat.son.muet); noter({ son: { v, muet: !!m } }); tv({ volume: true }); },
+  dossier: a => ouvrirDossier(a || {}), creer: async a => { await fichiers.creer(etat.dossier.r, etat.dossier.rel, a); await rafraichir(); },
+  renommer: async a => { await fichiers.renommer(a.r, a.rel, a.nom); await rafraichir(); }, supprimer: async a => { await fichiers.supprimer(a.r, a.rel); await rafraichir(); },
+  deplacer: async a => { await fichiers.deplacer(a.r, a.rel, etat.dossier.r, etat.dossier.rel); await rafraichir(); }, ranger: a => fichiers.ranger(etat.dossier.r, etat.dossier.rel, String(a)),
+  btListe: listerBt, btChercher: chercherBt,
+  btAssocier: async id => { const x = etat.bt.trouves.find(y => y.id === id); if (!x) throw err('Relance la recherche'); const s = await bt.dire('btassocier', id, 60000); if (!/^(Paired|AlreadyPaired)$/.test(s)) throw err('L’association a échoué. Remets la manette en mode association.'); noterBt({ trouves: etat.bt.trouves.filter(y => y.id !== id) }); message(x.nom + ' est associée'); await listerBt(); },
+  btOublier: async id => { if (!etat.bt.liste.some(y => y.id === id)) return; const s = await bt.dire('btoublier', id, 30000); if (!/^(Unpaired|AlreadyUnpaired)$/.test(s)) throw err('Windows a refusé d’oublier cet appareil'); await listerBt(); },
+  profil: a => { const p = profil(a.id); if (typeof a.nom === 'string') p.nom = a.nom.trim().slice(0, 24) || p.nom; if (/^#[0-9a-f]{6}$/i.test(a.couleur || '')) p.couleur = a.couleur; if (a.photo === '' || (typeof a.photo === 'string' && a.photo.length < 600000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(a.photo))) p.photo = a.photo; reg.garder(); noterReglages(); },
+  bureau: () => { naka.cacher(); clavier(false); noter({ mode: 'menu' }); tv({ aller: 'accueil' }); fen.minimize(); },
+  alimentation: a => { if (a !== 'eteindre' && a !== 'redemarrer') return; if (SIMULE) { message(a === 'eteindre' ? 'Simulation : le PC s’éteindrait' : 'Simulation : le PC redémarrerait'); return; } message(a === 'eteindre' ? 'Le PC s’éteint…' : 'Le PC redémarre…'); spawn(sys('shutdown.exe'), [a === 'eteindre' ? '/s' : '/r', '/t', '3'], { windowsHide: true, stdio: 'ignore' }); }
+};
+// Réservées à la TV.
+const TV = {
+  pret: () => etat, ecran: a => noter({ ecran: { nom: String(a.nom), titre: String(a.titre), edite: a.edite || null } }), geste: () => { geste(); }, manettes: n => { if (n !== etat.manettes) noter({ manettes: n }); },
+  clavier: on => clavier(!!on), touche: k => { if (etat.mode === 'naka' && k === 'Backspace') naka.touche(k); }, veille: () => noter({ enVeille: true }),
+  sons: () => { reg.changer({ sons: !reg.v.sons }); noterReglages(); }, veilleMin: () => { const l = [2, 5, 10, 15, 0]; reg.changer({ veille: l[(l.indexOf(reg.v.veille) + 1) % l.length] }); noterReglages(); },
+  demarrage: () => { reg.changer({ demarrage: !reg.v.demarrage }); auDemarrage(); noterReglages(); },
+  parcourir: d => d ? { d, items: dossiers(d), exe: (() => { try { return fs.readdirSync(d).filter(f => /\.exe$/i.test(f)).map(f => path.join(d, f)); } catch { return []; } })() } : { d: '', items: disques(), exe: [] },
+  romsAjouter: d => { if (!fs.statSync(d).isDirectory()) return; if (!reg.v.roms.some(x => x.toLowerCase() === d.toLowerCase())) reg.changer({ roms: [...reg.v.roms, d] }); noterReglages(); return ouvrirDossier(); },
+  romsRetirer: d => { reg.changer({ roms: reg.v.roms.filter(x => x !== d) }); noterReglages(); return ouvrirDossier(); },
+  romsDetecter: () => { const l = detecterRoms().filter(d => !reg.v.roms.some(x => x.toLowerCase() === d.toLowerCase())); if (l.length) reg.changer({ roms: [...reg.v.roms, ...l] }); noterReglages(); ouvrirDossier(); return l.length; },
+  recompChemin: f => { if (!/\.exe$/i.test(f) || !fs.existsSync(f)) throw err('Choisis un fichier .exe'); reg.changer({ recomp: f }); noterReglages(); }, recompDetecter: () => { const f = detecterRecomp(); if (f) reg.changer({ recomp: f }); noterReglages(); return f; },
+  qr: () => etat.adresse ? QR.toDataURL(etat.adresse, { margin: 2, width: 480, color: { dark: '#070a14', light: '#ffffff' } }) : '', majChercher: () => maj.chercher(), majInstaller: () => maj.installer()
+};
+const auDemarrage = () => { if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: reg.v.demarrage, args: ['--demarrage'] }); };
+
+function creerFenetre() {
+  fen = new BrowserWindow({ width: 1280, height: 720, fullscreen: !ESSAI, frame: !!ESSAI, show: false, useContentSize: true, backgroundColor: '#070a14', title: 'HOMETV', icon: path.join(__dirname, 'commun', 'icone.ico'), autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, 'preload-tv.js'), contextIsolation: true, sandbox: true, backgroundThrottling: false } });
+  fen.setMenu(null); const page = path.join(__dirname, 'tv', 'index.html'), w = fen.webContents;
+  w.setWindowOpenHandler(() => ({ action: 'deny' })); w.on('will-navigate', e => e.preventDefault());
+  w.on('render-process-gone', () => { journal('interface TV relancée'); setTimeout(() => fen.isDestroyed() || w.reload(), 500); });
+  fen.on('resize', () => naka && naka.cadrer()); fen.once('ready-to-show', () => { fen.show(); fen.focus(); }); fen.on('closed', () => app.quit());
+  // Touche Windows : le menu Démarrer s'ouvre, HOMETV laisse la place au bureau.
+  fen.on('blur', () => setTimeout(async () => { if (ESSAI || fen.isDestroyed() || fen.isFocused() || fen.isMinimized() || etat.mode === 'appli') return; const n = await entree.dire('avant').catch(() => ''); if (/^(StartMenuExperienceHost|SearchHost|SearchApp|ShellExperienceHost)$/i.test(n || '')) { naka.cacher(); if (etat.mode === 'naka') { noter({ mode: 'menu' }); tv({ aller: 'accueil' }); } fen.minimize(); } }, 250));
+  naka = new Naka({ fenetre: fen, pleinEcran: !ESSAI, journal, action: a => action(a, 'tv'), page: (id, url) => { const p = reg.v.profils.find(x => x.id === id); if (p && p.page !== url && !/login|connexion|auth|inscription|register/i.test(url)) { p.page = url; clearTimeout(noteAccueil); noteAccueil = setTimeout(() => reg.garder(), 1500); } },
+    noter: m => { if (m.erreur) message(m.erreur); if (m.ferme) { message('Naka s’est fermé'); accueil('profils'); } if ('video' in m && JSON.stringify(m.video) !== JSON.stringify(etat.naka.video)) { noter({ naka: { ...etat.naka, video: m.video } }); } if (m.page) { noter({ naka: { ...etat.naka, page: m.page } }); } if ('ecrit' in m && etat.mode === 'naka') { noter({ naka: { ...etat.naka, ecrit: m.ecrit } }); if (m.ecrit && !etat.telephone) clavier(true); } if (m.video && m.video.lit) dernierGeste = Date.now(); } });
+  w.on('before-input-event', () => { dernierGeste = Date.now(); }); return w.loadURL(pathToFileURL(page).href);
+}
+const pret = app.whenReady().then(async () => {
+  reg = new Reglages(app.getPath('userData')); if (!reg.v.recomp || !fs.existsSync(reg.v.recomp)) reg.changer({ recomp: detecterRecomp() }); if (reg.neuf && !ESSAI) reg.changer({ roms: detecterRoms() });
+  if (DEV && !reg.v.roms.length) { const d = path.join(app.getPath('userData'), 'ROMs'); for (const x of ['GameCube', 'Nintendo 64/Hacks', 'PlayStation', 'Super Nintendo']) fs.mkdirSync(path.join(d, x), { recursive: true }); reg.changer({ roms: [d] }); }
+  auDemarrage(); noterReglages(); await ouvrirDossier().catch(() => {});
+  ipcMain.handle('tv', async (e, c, a) => { if (e.sender !== fen.webContents || e.senderFrame !== fen.webContents.mainFrame) return { e: 'refus' }; const f = Object.hasOwn(TV, c) ? TV[c] : Object.hasOwn(COMMUNES, c) ? COMMUNES[c] : null; if (!f) return { e: 'inconnue' }; if (['clic', 'pointeur', 'molette', 'geste'].includes(c)) piloter('tv'); try { return { v: await f(a, 'tv') }; } catch (x) { if (!x.clair) journal(c, x.stack); return { e: x.clair ? x.message : 'Action impossible' }; } });
+  await creerFenetre();
+  maj = suivreMaj({ app, journal, noter: m => noter({ maj: { ...m } }), auRepos: () => etat.mode === 'menu' && !appli && !etat.transferts.length && Date.now() - dernierGeste > 120000 });
+  serveur = new Serveur({ port: ESSAI ? 0 : reg.v.port, hote: ESSAI || process.env.HOMETV_LOCAL ? '127.0.0.1' : '0.0.0.0', etat: () => etat, envoi: recevoir, nombre: n => { if (n !== etat.iphones) noter({ iphones: n }); },
+    commande: async (c, a) => { if (!Object.hasOwn(COMMUNES, c)) throw err('Commande inconnue'); if (['action', 'clic', 'pointeur', 'molette', 'page', 'texte', 'entree', 'aller', 'naka'].includes(c)) piloter('iphone'); const v = await COMMUNES[c](a, 'iphone'); return c === 'ranger' ? v : null; } });
+  try { await serveur.demarrer(); const m = () => { const a = adresse(serveur.port); if (a !== etat.adresse) noter({ adresse: a }); }; m(); setInterval(m, 20000); } catch (e) { journal('serveur', e.message); message('La télécommande iPhone est indisponible : le port ' + reg.v.port + ' est déjà utilisé'); }
+  lireSon(); setInterval(() => { if (etat.mode !== 'naka' && !etat.enVeille && etat.mode === 'menu' && reg.v.veille && Date.now() - dernierGeste > reg.v.veille * 60000 && fen.isVisible() && !fen.isMinimized()) noter({ enVeille: true }); }, 5000);
+  return { fen, naka, etat, serveur, reg, COMMUNES, TV };
+});
+app.on('second-instance', () => pret.then(() => accueil()));
+app.on('window-all-closed', () => app.quit());
+app.on('quit', () => { entree.arreter(); bt.arreter(); if (serveur) serveur.arreter(); });
+module.exports = { pret };

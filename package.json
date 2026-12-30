@@ -1,0 +1,60 @@
+{
+  "name": "hometv",
+  "productName": "HOMETV",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Interface de console de salon pour Windows",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test tests/fichiers.test.js",
+    "essai": "electron tests/ensemble.js",
+    "icones": "electron outils/icones.js",
+    "installateur": "electron-builder --win nsis --publish never"
+  },
+  "devDependencies": {
+    "electron": "^45.8.3",
+    "electron-builder": "^26.18.0"
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11",
+    "qrcode": "^1.5.4",
+    "ws": "^8.23.4"
+  },
+  "build": {
+    "appId": "fr.max0uillle.hometv",
+    "productName": "HOMETV",
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "asarUnpack": [
+      "src/pilote.ps1"
+    ],
+    "directories": {
+      "output": "sortie"
+    },
+    "win": {
+      "target": "nsis",
+      "icon": "src/commun/icone.ico"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "artifactName": "HOMETV-Setup.${ext}",
+      "createDesktopShortcut": true,
+      "runAfterFinish": true
+    },
+    "publish": {
+      "provider": "github",
+      "owner": "Max0uillle",
+      "repo": "HOMETV",
+      "releaseType": "release"
+    }
+  },
+  "author": "Max0uillle",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Max0uillle/HOMETV.git"
+  }
+}

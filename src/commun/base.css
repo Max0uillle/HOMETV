@@ -1,0 +1,5 @@
+@font-face{font-family:Nunito;font-weight:900;src:url(polices/nunito-latin-900-normal.woff2)}@font-face{font-family:Outfit;font-weight:300;src:url(polices/outfit-latin-300-normal.woff2)}@font-face{font-family:Outfit;font-weight:400;src:url(polices/outfit-latin-400-normal.woff2)}@font-face{font-family:Outfit;font-weight:500;src:url(polices/outfit-latin-500-normal.woff2)}@font-face{font-family:Outfit;font-weight:600;src:url(polices/outfit-latin-600-normal.woff2)}@font-face{font-family:Unbounded;font-weight:500;src:url(polices/unbounded-latin-500-normal.woff2)}
+*{box-sizing:border-box;min-width:0}html,body{margin:0;height:100%;background:#070a14;color:#eef1ff;color-scheme:dark;font-family:Outfit,"Segoe UI",system-ui,sans-serif}
+button,input{font:inherit;color:inherit}button{border:0;background:none;padding:0;text-align:start}
+svg{display:block;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.marque{font-family:Unbounded,Outfit,sans-serif;font-weight:500;letter-spacing:-.03em}.ava{background-size:cover!important;background-position:center!important}[hidden]{display:none!important}

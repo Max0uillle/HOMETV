@@ -1,0 +1,6 @@
+// Fabrique les icônes PNG à partir du logo : npm run icones
+const { app, BrowserWindow } = require('electron'), fs = require('fs'), path = require('path');
+app.setPath('userData', path.join(require('os').tmpdir(), 'hometv-icones')); app.commandLine.appendSwitch('force-device-scale-factor', '1');
+app.whenReady().then(async () => { const w = new BrowserWindow({ width: 512, height: 512, useContentSize: true, show: false, frame: false, transparent: true, webPreferences: { offscreen: true } }), d = path.join(__dirname, '../src/commun'), js = fs.readFileSync(path.join(d, 'icones.js'), 'utf8');
+  for (const [n, plein] of [['icone', false], ['icone-512', true]]) { await w.loadURL('data:text/html,<body style="margin:0;overflow:hidden">'); await w.webContents.executeJavaScript(js + `;document.body.innerHTML=logo();document.querySelector('svg').style.cssText='width:512px;height:512px;display:block';${plein ? "document.querySelector('rect').setAttribute('rx',0);" : ''}new Promise(r=>setTimeout(r,400))`); const i = await w.webContents.capturePage(); fs.writeFileSync(path.join(d, n + '.png'), i.resize({ width: 512, height: 512 }).toPNG()); if (plein) fs.writeFileSync(path.join(d, 'icone-180.png'), i.resize({ width: 180, height: 180, quality: 'best' }).toPNG()); }
+  app.quit(); });
