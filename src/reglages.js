@@ -12,12 +12,15 @@ class Reglages {
 const dossiers = d => { try { return fs.readdirSync(d, { withFileTypes: true }).filter(e => e.isDirectory() && !/^(\$|System Volume|Windows|Program|ProgramData)/i.test(e.name)).map(e => path.join(d, e.name)); } catch { return []; } };
 const disques = () => 'CDEFGHIJKLMNOPQRSTUVWXYZ'.split('').map(l => l + ':\\').filter(d => { try { return fs.statSync(d).isDirectory(); } catch { return false; } });
 const estRoms = d => dossiers(d).filter(x => console_(path.basename(x))).length;
+const PAS_ROMS = /^(bios|saves?|savestates?|states?|overlays?|bezels?|decorations?|cheats?|screenshots?|themes?|music|system|userscripts|extractions|kodi)$/i;
 function detecterRoms(racines = disques()) {
   const trouve = [];
   for (const d of racines) { let niveau = [d]; for (let p = 0; p < 4 && niveau.length; p++) { const suite = [];
     for (const x of niveau.slice(0, 400)) { const n = estRoms(x); if (n >= 3 || (n >= 1 && /^roms?$/i.test(path.basename(x)))) trouve.push([n, x]); else suite.push(...dossiers(x)); }
     if (/^C:/i.test(d) && p >= 1) break; niveau = suite; } }
-  return trouve.sort((a, b) => b[0] - a[0]).slice(0, 4).map(x => x[1]);
+  // Recalbox range aussi bios, sauvegardes et décors par console : ce ne sont pas des jeux.
+  const bons = trouve.filter(x => !PAS_ROMS.test(path.basename(x[1])));
+  return bons.sort((a, b) => b[0] - a[0]).slice(0, 4).map(x => x[1]);
 }
 function detecterRecomp() {
   const e = process.env, c = [e.LOCALAPPDATA && path.join(e.LOCALAPPDATA, 'RecompLauncher'), e.LOCALAPPDATA && path.join(e.LOCALAPPDATA, 'Programs', 'RecompLauncher'), e.ProgramFiles && path.join(e.ProgramFiles, 'RecompLauncher'), ...disques().map(d => path.join(d, 'RecompLauncher'))].filter(Boolean);

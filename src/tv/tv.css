@@ -9,6 +9,7 @@ h2{font-size:4.6cqw;font-weight:500;line-height:1.05;margin:0 0 1cqw;overflow:hi
 .tuiles{position:absolute;inset:auto 4.5cqw 5.5cqw;display:flex;gap:1.3cqw;align-items:flex-end}
 .it{transition:transform .2s cubic-bezier(.2,.9,.3,1.2),background .18s,box-shadow .18s}
 .tuile{flex:1;height:14cqw;border-radius:1.5cqw;background:#ffffff14;display:flex;flex-direction:column;justify-content:space-between;padding:1.4cqw;font-size:1.5cqw}.tuile svg{width:4cqw}.tuile small{font-size:1.3cqw;color:#cfe0ff;display:block}
+.tuile:first-child:nth-last-child(n+7),.tuile:first-child:nth-last-child(n+7)~.tuile{font-size:1.32cqw;padding:1.2cqw}
 .f{background:var(--c)!important;color:#fff;box-shadow:0 0 0 .28cqw #fff,0 0 3cqw var(--c)}.tuile.f{transform:translateY(-1cqw) scale(1.05)}
 .gens{display:flex;justify-content:center;gap:5cqw;margin-top:4cqw}.gens button{text-align:center;font-size:2.1cqw}.gens i{display:grid;place-items:center;width:17cqw;height:17cqw;border-radius:50%;font:500 6cqw Outfit;margin:0 auto 1.4cqw;transition:.2s}.gens .f{background:none!important;box-shadow:none}.gens .f i{transform:scale(1.1);box-shadow:0 0 0 .4cqw #fff,0 0 4cqw var(--c)}
 .gens+.ligne{width:auto;margin:3.5cqw auto 0}

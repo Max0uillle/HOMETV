@@ -1,6 +1,6 @@
 // Essai complet : la vraie application et la page iPhone, dans un dossier jetable. Rien n'est éteint ni installé.
 const fs = require('fs'), os = require('os'), path = require('path');
-const base = fs.mkdtempSync(path.join(os.tmpdir(), 'hometv-essai-')), out = path.join(__dirname, 'images', process.env.PARTIE || 'tout'); fs.mkdirSync(out, { recursive: true }); process.env.HOMETV_ESSAI = base;
+const base = fs.mkdtempSync(path.join(os.tmpdir(), 'hometv-essai-')), out = path.join(__dirname, 'images', process.env.PARTIE || 'tout'); fs.mkdirSync(out, { recursive: true }); process.env.HOMETV_ESSAI = base; const grub = path.join(base, 'grub2'); if (process.env.PARTIE === 'r') { require('./faux-grub')(grub); process.env.HOMETV_GRUB = grub; }
 const { app, BrowserWindow } = require('electron'); const { pret } = require(process.env.EMBALLE ? '../sortie/win-unpacked/resources/app.asar/src/main.js' : '../src/main.js');
 const ecrit = m => fs.appendFileSync(path.join(out, 'resultat.txt'), m + '\n'); fs.writeFileSync(path.join(out, 'resultat.txt'), '');
 const wait = ms => new Promise(r => setTimeout(r, ms)); let ko = 0;
@@ -15,7 +15,13 @@ pret.then(async ({ fen, naka, etat, serveur, reg, COMMUNES, TV }) => {
   try {
     await tel.loadURL(`http://127.0.0.1:${serveur.port}/`); await wait(2600);
     verif('téléphone relié', etat.iphones === 1 && await T(`document.querySelector('#hors').hidden`)); await photo('tv-accueil', fen); await photo('tel-controle', tel);
-    if (process.env.PARTIE !== 'b') {
+    if (process.env.PARTIE === 'r') {
+    const env = () => fs.readFileSync(path.join(grub, 'grubenv'), 'latin1');
+    verif('tuile Recalbox présente', etat.recalbox && await V(`document.querySelectorAll('.tuile').length`) === 7); await sens('droite'); await sens('droite'); await wait(200); verif('tuile sélectionnée', await h2() === 'Recalbox', await h2()); await wait(700); verif('la bonne tuile est allumée, aucun nom ne dépasse', await V(`document.querySelector('.tuiles .f').innerText.trim()==='Recalbox'&&[...document.querySelectorAll('.tuile')].every(t=>t.scrollWidth<=t.clientWidth)`)); await photo('tv-recalbox', fen);
+    await sens('ok'); await wait(300); verif('confirmation avant de redémarrer', /Passer sur Recalbox/.test(await h2())); await photo('tv-recalbox-confirmer', fen); await sens('ok'); await wait(300); verif('Annuler est choisi par défaut, rien n’est écrit', etat.ecran.nom === 'accueil' && /reboot=no/.test(env()), etat.ecran);
+    await sens('ok'); await wait(200); await sens('gauche'); await sens('ok'); await wait(400); verif('un seul démarrage demandé', /^grub2win_reboot=0$/m.test(env()) && env().length === 1024, env().slice(0, 200));
+    require('../src/recalbox').annuler(grub); await T(`document.querySelector('[data-o="3"]').click()`); await clic('recalbox'); await wait(150); verif('iPhone : confirmation', /Confirmer : redémarrer sur Recalbox/.test(await T(`document.querySelector('#page').innerText`)) && /reboot=no/.test(env())); await photo('tel-recalbox', tel); await clic('recalbox'); await wait(400); verif('iPhone : demandé', /^grub2win_reboot=0$/m.test(env()));
+    } else if (process.env.PARTIE !== 'b') {
     await sens('droite'); await wait(200); verif('la croix déplace la TV', await h2() === 'Naka', await h2()); await clic('action', 'ok'); await wait(250); verif('OK ouvre les profils', /Qui regarde/.test(await h2())); verif('écran annoncé au téléphone', (await T(`document.querySelector('#ou').textContent`)) === 'Naka'); await photo('tv-profils', fen);
     await sens('bas'); await sens('ok'); await sens('haut'); await sens('ok'); await wait(300); verif('édition du profil', !!etat.ecran.edite && await T(`!!document.querySelector('#nom')`), etat.ecran);
     await T(`(()=>{const e=document.querySelector('#nom');e.focus();e.value='Maxou';e.dispatchEvent(new Event('input',{bubbles:true}))})()`); await wait(250); verif('nom changé sur la TV', (await V(`document.querySelector('.edition').innerText`)).includes('Maxou')); verif('profil enregistré', fs.readFileSync(reg.f, 'utf8').includes('Maxou'));
@@ -30,7 +36,7 @@ pret.then(async ({ fen, naka, etat, serveur, reg, COMMUNES, TV }) => {
     await T(`document.querySelector('[data-o="3"]').click()`); await clic('alim', 'eteindre'); await wait(100); verif('extinction : confirmation demandée', /Confirmer/.test(await T(`document.querySelector('#page').innerText`))); await photo('tel-pc', tel); await clic('alim', 'eteindre'); await wait(200); verif('extinction simulée', /Simulation/.test(await V(`document.querySelector('#toast').textContent`)));
     await T(`document.querySelector('[data-o="2"]').click()`); verif('liste Bluetooth', await jusque(() => etat.bt.radio !== null, 9000)); 
     }
-    if (process.env.PARTIE !== 'a') {
+    if (!/[ar]/.test(process.env.PARTIE || '')) {
     // Programme sans danger à la place de RecompLauncher.
     reg.v.recomp = path.join(process.env.SystemRoot, 'System32', 'charmap.exe'); await COMMUNES.recomp(null, 'tv'); verif('programme lancé', etat.mode === 'appli'); await wait(2600); await COMMUNES.accueil(); await wait(300); verif('accueil sans fermer le programme', etat.mode === 'menu' && etat.recomp.ouvert); await COMMUNES.recomp(null, 'tv'); verif('reprise', etat.mode === 'appli'); await wait(1300); await COMMUNES.recompFermer(); verif('retour automatique à la fermeture', await jusque(() => etat.mode === 'menu' && !etat.recomp.ouvert, 6000), etat.recomp);
     await COMMUNES.naka('leonie'); verif('Naka ouvert', await jusque(() => naka.c && /Naka/.test(naka.c.getTitle()), 9000)); await wait(2500); await T(`document.querySelector('[data-o="0"]').click()`); verif('dernier profil en premier', etat.profils[0].id === 'leonie'); await sens('bas'); await sens('bas'); await wait(500); const im = await Promise.race([naka.c.capturePage(), wait(3000)]); if (im) fs.writeFileSync(path.join(out, 'naka-croix.png'), im.toPNG());

@@ -2,9 +2,9 @@
 const { app, BrowserWindow, ipcMain, shell, powerSaveBlocker } = require('electron');
 const fs = require('fs'), path = require('path'), { spawn } = require('child_process');
 const { pathToFileURL } = require('url'); const QR = require('qrcode');
-const { Pilote } = require('./pilote'), { Fichiers, err } = require('./fichiers'), { Serveur, adresse } = require('./serveur'), { Naka } = require('./naka'), { suivreMaj } = require('./maj');
+const { Pilote } = require('./pilote'), { Fichiers, err } = require('./fichiers'), { Serveur, adresse } = require('./serveur'), { Naka } = require('./naka'), Recalbox = require('./recalbox'), { suivreMaj } = require('./maj');
 const { Reglages, detecterRoms, detecterRecomp, disques, dossiers } = require('./reglages');
-const DEV = !app.isPackaged, ESSAI = process.env.HOMETV_ESSAI || '', SIMULE = DEV;
+const DEV = !app.isPackaged, ESSAI = process.env.HOMETV_ESSAI || '', SIMULE = DEV, GRUB = (DEV && process.env.HOMETV_GRUB) || path.join(process.env.SystemDrive || 'C:', '\\', 'grub2');
 if (DEV) app.setPath('userData', ESSAI || path.join(__dirname, '..', 'donnees-dev'));
 app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion'); app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
 const journal = (...m) => { try { const f = path.join(app.getPath('userData'), 'journal.txt'); if (fs.existsSync(f) && fs.statSync(f).size > 1e6) fs.renameSync(f, f + '.ancien'); fs.appendFileSync(f, new Date().toISOString() + ' ' + m.join(' ') + '\n'); } catch {} };
@@ -15,7 +15,7 @@ process.on('unhandledRejection', e => journal('erreur', e && e.stack));
 
 let fen, reg, serveur, naka, maj, veilleur = null, appli = null, dernierGeste = Date.now(), noteAccueil = null;
 const entree = new Pilote('entree'), bt = new Pilote('bt');
-const etat = { mode: 'menu', ecran: { nom: 'accueil', titre: 'Accueil' }, naka: { profil: null, video: null, ecrit: false }, recomp: { ouvert: false, trouve: false }, profils: [], son: null, manettes: 0, bt: { radio: null, liste: [], trouves: [], cherche: false }, dossier: { r: -1, rel: '', items: [] }, transferts: [], reglages: {}, clavier: false, telephone: false, enVeille: false, maj: {}, adresse: '', iphones: 0, version: app.getVersion(), simule: SIMULE };
+const etat = { mode: 'menu', ecran: { nom: 'accueil', titre: 'Accueil' }, naka: { profil: null, video: null, ecrit: false }, recomp: { ouvert: false, trouve: false }, recalbox: false, profils: [], son: null, manettes: 0, bt: { radio: null, liste: [], trouves: [], cherche: false }, dossier: { r: -1, rel: '', items: [] }, transferts: [], reglages: {}, clavier: false, telephone: false, enVeille: false, maj: {}, adresse: '', iphones: 0, version: app.getVersion(), simule: SIMULE };
 const tv = m => { if (fen && !fen.isDestroyed()) fen.webContents.send('tv', m); };
 function noter(p) { Object.assign(etat, p); tv({ etat: p }); if (serveur) serveur.diffuser(p); const actif = etat.recomp.ouvert || !!(etat.naka.video && etat.naka.video.lit); if (actif && veilleur === null) veilleur = powerSaveBlocker.start('prevent-display-sleep'); if (!actif && veilleur !== null) { powerSaveBlocker.stop(veilleur); veilleur = null; } }
 const message = m => { tv({ message: m }); if (naka && etat.mode === 'naka') naka.dire(m); };
@@ -66,6 +66,20 @@ async function suivreAppli(moi) {
   }
 }
 
+// Recalbox : un seul démarrage dessus, puis le PC revient à son choix habituel.
+let versRecalbox = false;
+async function lancerRecalbox() {
+  if (versRecalbox) return; if (etat.transferts.length) throw err('Attends la fin de l’envoi en cours');
+  versRecalbox = true;
+  try {
+    try { Recalbox.preparer(GRUB); } catch (e) { try { Recalbox.annuler(GRUB); } catch {} throw e.clair ? e : err('Impossible de préparer Recalbox'); }
+    if (SIMULE) { message('Simulation : le PC redémarrerait sur Recalbox'); return; }
+    message('Le PC redémarre sur Recalbox…');
+    const code = await new Promise(ok => { const p = spawn(sys('shutdown.exe'), ['/r', '/t', '3'], { windowsHide: true, stdio: 'ignore' }); p.once('error', () => ok(-1)); p.once('exit', ok); });
+    if (code !== 0) { Recalbox.annuler(GRUB); throw err('Windows a refusé de redémarrer'); }
+  } finally { versRecalbox = false; }
+}
+
 async function ouvrirDossier(a = {}) { const l = await fichiers.lister(a.r, a.rel); if (l.r === -1 && l.items.length === 1 && !a.haut) return ouvrirDossier({ r: 0, rel: '' }); noter({ dossier: { ...l, choix: a.choix || '' } }); return l; }
 const rafraichir = () => ouvrirDossier({ r: etat.dossier.r, rel: etat.dossier.rel }).catch(() => ouvrirDossier());
 const fichiers = new Fichiers(() => reg.v.roms, p => shell.trashItem(p).catch(() => { throw err('Impossible de mettre à la corbeille'); }));
@@ -106,6 +120,7 @@ const COMMUNES = {
   btAssocier: async id => { const x = etat.bt.trouves.find(y => y.id === id); if (!x) throw err('Relance la recherche'); const s = await bt.dire('btassocier', id, 60000); if (!/^(Paired|AlreadyPaired)$/.test(s)) throw err('L’association a échoué. Remets la manette en mode association.'); noterBt({ trouves: etat.bt.trouves.filter(y => y.id !== id) }); message(x.nom + ' est associée'); await listerBt(); },
   btOublier: async id => { if (!etat.bt.liste.some(y => y.id === id)) return; const s = await bt.dire('btoublier', id, 30000); if (!/^(Unpaired|AlreadyUnpaired)$/.test(s)) throw err('Windows a refusé d’oublier cet appareil'); await listerBt(); },
   profil: a => { const p = profil(a.id); if (typeof a.nom === 'string') p.nom = a.nom.trim().slice(0, 24) || p.nom; if (/^#[0-9a-f]{6}$/i.test(a.couleur || '')) p.couleur = a.couleur; if (a.photo === '' || (typeof a.photo === 'string' && a.photo.length < 600000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(a.photo))) p.photo = a.photo; reg.garder(); noterReglages(); },
+  recalbox: async (_, s) => { geste(); try { await lancerRecalbox(); } catch (e) { noter({ recalbox: Recalbox.trouver(GRUB) !== null }); if (s === 'iphone') message(e.message); throw e; } },
   bureau: () => { naka.cacher(); clavier(false); noter({ mode: 'menu' }); tv({ aller: 'accueil' }); fen.minimize(); },
   alimentation: a => { if (a !== 'eteindre' && a !== 'redemarrer') return; if (SIMULE) { message(a === 'eteindre' ? 'Simulation : le PC s’éteindrait' : 'Simulation : le PC redémarrerait'); return; } message(a === 'eteindre' ? 'Le PC s’éteint…' : 'Le PC redémarre…'); spawn(sys('shutdown.exe'), [a === 'eteindre' ? '/s' : '/r', '/t', '3'], { windowsHide: true, stdio: 'ignore' }); }
 };
@@ -139,7 +154,7 @@ function creerFenetre() {
 const pret = app.whenReady().then(async () => {
   reg = new Reglages(app.getPath('userData')); if (!reg.v.recomp || !fs.existsSync(reg.v.recomp)) reg.changer({ recomp: detecterRecomp() }); if (reg.neuf && !ESSAI) reg.changer({ roms: detecterRoms() });
   if (DEV && !reg.v.roms.length) { const d = path.join(app.getPath('userData'), 'ROMs'); for (const x of ['GameCube', 'Nintendo 64/Hacks', 'PlayStation', 'Super Nintendo']) fs.mkdirSync(path.join(d, x), { recursive: true }); reg.changer({ roms: [d] }); }
-  auDemarrage(); noterReglages(); await ouvrirDossier().catch(() => {});
+  noter({ recalbox: Recalbox.trouver(GRUB) !== null }); auDemarrage(); noterReglages(); await ouvrirDossier().catch(() => {});
   ipcMain.handle('tv', async (e, c, a) => { if (e.sender !== fen.webContents || e.senderFrame !== fen.webContents.mainFrame) return { e: 'refus' }; const f = Object.hasOwn(TV, c) ? TV[c] : Object.hasOwn(COMMUNES, c) ? COMMUNES[c] : null; if (!f) return { e: 'inconnue' }; if (['clic', 'pointeur', 'molette', 'geste'].includes(c)) piloter('tv'); try { return { v: await f(a, 'tv') }; } catch (x) { if (!x.clair) journal(c, x.stack); return { e: x.clair ? x.message : 'Action impossible' }; } });
   await creerFenetre();
   maj = suivreMaj({ app, journal, noter: m => noter({ maj: { ...m } }), auRepos: () => etat.mode === 'menu' && !appli && !etat.transferts.length && Date.now() - dernierGeste > 120000 });
