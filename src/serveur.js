@@ -2,8 +2,8 @@
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os'), net = require('net');
 const { WebSocketServer } = require('ws');
 const TYPES = { html: 'text/html; charset=utf-8', css: 'text/css; charset=utf-8', js: 'text/javascript; charset=utf-8', png: 'image/png', woff2: 'font/woff2', webmanifest: 'application/manifest+json' };
-const PAGES = { '/': 'mobile/index.html', '/mobile.css': 'mobile/mobile.css', '/mobile.js': 'mobile/mobile.js', '/app.webmanifest': 'mobile/app.webmanifest', '/icone.png': 'commun/icone-180.png', '/icone-512.png': 'commun/icone-512.png', '/commun/icones.js': 'commun/icones.js', '/commun/base.css': 'commun/base.css' };
-for (const f of ['outfit-latin-300-normal', 'outfit-latin-400-normal', 'outfit-latin-500-normal', 'outfit-latin-600-normal', 'unbounded-latin-500-normal']) PAGES[`/commun/polices/${f}.woff2`] = `commun/polices/${f}.woff2`;
+const PAGES = { '/': 'mobile/index.html', '/mobile.css': 'mobile/mobile.css', '/mobile.js': 'mobile/mobile.js', '/app.webmanifest': 'mobile/app.webmanifest', '/icone.png': 'commun/icone-180.png', '/icone-512.png': 'commun/icone-512.png', '/commun/icones.js': 'commun/icones.js', '/commun/theme.js': 'commun/theme.js', '/commun/base.css': 'commun/base.css' };
+for (const f of ['figtree-latin-wght-normal']) PAGES[`/commun/polices/${f}.woff2`] = `commun/polices/${f}.woff2`;
 const local = ip => { ip = String(ip).replace(/^::ffff:/, ''); return /^(127\.|10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip) || ip === '::1' || /^f[cde]/i.test(ip); };
 // Un site web ouvert ailleurs ne doit pas pouvoir commander HOMETV : l'hôte doit être une adresse IP ou ce PC.
 function hoteOk(h) { const n = String(h || '').replace(/:\d+$/, '').replace(/^\[|\]$/g, '').toLowerCase(), pc = os.hostname().toLowerCase(); return !!net.isIP(n) || [ 'localhost', pc, pc + '.local' ].includes(n); }
@@ -15,7 +15,7 @@ function adresse(port) {
   l.sort((a, b) => note(b) - note(a)); return l[0] ? `http://${l[0].ip}:${port}` : '';
 }
 class Serveur {
-  constructor({ port, hote, etat, commande, envoi, nombre }) { Object.assign(this, { port, hote, etat, commande, envoi, nombre }); }
+  constructor({ port, hote, etat, commande, envoi, nombre, fond }) { Object.assign(this, { port, hote, etat, commande, envoi, nombre, fond }); }
   demarrer() {
     const s = this.http = http.createServer((q, r) => this.requete(q, r).catch(e => { if (!r.headersSent) r.writeHead(e.clair ? 400 : 500, { 'Content-Type': 'application/json', Connection: 'close' }); r.end(JSON.stringify({ erreur: e.clair ? e.message : 'Erreur du PC' })); }));
     s.requestTimeout = 0;
@@ -42,6 +42,13 @@ class Serveur {
       const nom = await this.envoi(Number(u.searchParams.get('r')), u.searchParams.get('rel') || '', u.searchParams.get('nom') || '', t, q);
       r.writeHead(200, { 'Content-Type': 'application/json' }); return r.end(JSON.stringify({ nom }));
     }
+    // Fond d'écran choisi sur l'iPhone : une image de 12 Mo au plus.
+    if (q.method === 'POST' && u.pathname === '/fond') {
+      if (!origineOk(q)) { r.writeHead(403); return r.end(); }
+      const l = []; let n = 0; for await (const m of q) { n += m.length; if (n > 12e6) { r.writeHead(413, { Connection: 'close' }); return r.end(); } l.push(m); }
+      this.fond.ajouter(Buffer.concat(l)); r.writeHead(204); return r.end();
+    }
+    const image = q.method === 'GET' && u.pathname.match(/^\/fond\/([a-z0-9-]+?)(-mini)?\.jpg$/); if (image) { const d = await this.fond.lire(image[1], !!image[2]); if (!d) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'max-age=604800' }); return r.end(d); }
     const f = PAGES[u.pathname]; if (q.method !== 'GET' || !f) { r.writeHead(404); return r.end(); }
     if (f.endsWith('.html')) r.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' ws:; frame-ancestors 'none'");
     r.writeHead(200, { 'Content-Type': TYPES[f.split('.').pop()] }); r.end(await fs.promises.readFile(path.join(__dirname, f)));

@@ -1,5 +1,6 @@
-@font-face{font-family:Nunito;font-weight:900;src:url(polices/nunito-latin-900-normal.woff2)}@font-face{font-family:Outfit;font-weight:300;src:url(polices/outfit-latin-300-normal.woff2)}@font-face{font-family:Outfit;font-weight:400;src:url(polices/outfit-latin-400-normal.woff2)}@font-face{font-family:Outfit;font-weight:500;src:url(polices/outfit-latin-500-normal.woff2)}@font-face{font-family:Outfit;font-weight:600;src:url(polices/outfit-latin-600-normal.woff2)}@font-face{font-family:Unbounded;font-weight:500;src:url(polices/unbounded-latin-500-normal.woff2)}
-*{box-sizing:border-box;min-width:0}html,body{margin:0;height:100%;background:#070a14;color:#eef1ff;color-scheme:dark;font-family:Outfit,"Segoe UI",system-ui,sans-serif}
-button,input{font:inherit;color:inherit}button{border:0;background:none;padding:0;text-align:start}
-svg{display:block;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
-.marque{font-family:Unbounded,Outfit,sans-serif;font-weight:500;letter-spacing:-.03em}.ava{background-size:cover!important;background-position:center!important}[hidden]{display:none!important}
+@font-face{font-family:Figtree;font-weight:300 900;src:url(polices/figtree-latin-wght-normal.woff2)}
+*{box-sizing:border-box;min-width:0}html,body{margin:0;height:100%;background:#15181d;color:#fff;color-scheme:dark;font-family:Figtree,"Segoe UI",system-ui,sans-serif;--ac:#23678f;--halo:#ffe79a;--verre:#28546080}
+button,input{font:inherit;color:inherit}button{border:0;background:none;padding:0;text-align:start}h1,h2,h3,p{margin:0}
+svg{display:block;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.v{background:linear-gradient(160deg,#ffffff38,#ffffff0d 45%,#ffffff14),var(--verre);-webkit-backdrop-filter:blur(var(--flou,24px)) saturate(1.6);backdrop-filter:blur(var(--flou,24px)) saturate(1.6);box-shadow:inset 0 1px 1px #ffffff8c,inset 0 0 0 1px #ffffff30,inset 0 -8px 20px -14px #ffffff50,0 12px 30px -10px #00000070}
+svg.plein{fill:currentColor;stroke-width:.8}.ava{background-size:cover!important;background-position:center!important}[hidden]{display:none!important}

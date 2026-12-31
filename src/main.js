@@ -3,6 +3,7 @@ const { app, BrowserWindow, ipcMain, shell, powerSaveBlocker } = require('electr
 const fs = require('fs'), path = require('path'), { spawn } = require('child_process');
 const { pathToFileURL } = require('url'); const QR = require('qrcode');
 const { Pilote } = require('./pilote'), { Fichiers, err } = require('./fichiers'), { Serveur, adresse } = require('./serveur'), { Naka } = require('./naka'), Recalbox = require('./recalbox'), { suivreMaj } = require('./maj');
+const { Fonds } = require('./fonds'), Meteo = require('./meteo');
 const { decider, limite, masquer } = require('./premierplan');
 const { Reglages, detecterRoms, detecterRecomp, disques, dossiers } = require('./reglages');
 const DEV = !app.isPackaged, ESSAI = process.env.HOMETV_ESSAI || '', SIMULE = DEV, GRUB = (DEV && process.env.HOMETV_GRUB) || path.join(process.env.SystemDrive || 'C:', '\\', 'grub2');
@@ -16,15 +17,15 @@ process.on('unhandledRejection', e => journal('erreur', e && e.stack));
 
 let fen, reg, serveur, naka, maj, veilleur = null, appli = null, dernierGeste = Date.now(), noteAccueil = null;
 const entree = new Pilote('entree'), bt = new Pilote('bt'), barre = new Pilote('barre');
-const etat = { mode: 'menu', ecran: { nom: 'accueil', titre: 'Accueil' }, naka: { profil: null, video: null, ecrit: false }, recomp: { ouvert: false, trouve: false }, recalbox: false, profils: [], son: null, manettes: 0, bt: { radio: null, liste: [], trouves: [], cherche: false }, dossier: { r: -1, rel: '', items: [] }, transferts: [], reglages: {}, clavier: false, telephone: false, enVeille: false, maj: {}, adresse: '', iphones: 0, version: app.getVersion(), simule: SIMULE };
+const etat = { mode: 'menu', ecran: { nom: 'accueil', titre: 'Accueil' }, naka: { profil: null, video: null, ecrit: false }, recomp: { ouvert: false, trouve: false }, recalbox: false, profils: [], son: null, manettes: 0, bt: { radio: null, liste: [], trouves: [], cherche: false }, dossier: { r: -1, rel: '', items: [] }, transferts: [], reglages: {}, clavier: false, telephone: false, meteo: null, fond: null, cache: false, enVeille: false, maj: {}, adresse: '', iphones: 0, version: app.getVersion(), simule: SIMULE };
 const tv = m => { if (fen && !fen.isDestroyed()) fen.webContents.send('tv', m); };
 function noter(p) { Object.assign(etat, p); tv({ etat: p }); if (serveur) serveur.diffuser(p); const actif = etat.recomp.ouvert || !!(etat.naka.video && etat.naka.video.lit); if (actif && veilleur === null) veilleur = powerSaveBlocker.start('prevent-display-sleep'); if (!actif && veilleur !== null) { powerSaveBlocker.stop(veilleur); veilleur = null; } }
 const message = m => { tv({ message: m }); if (naka && etat.mode === 'naka') naka.dire(m); };
-const noterReglages = () => noter({ profils: [...reg.v.profils].sort((a, b) => b.vu - a.vu).map(({ id, nom, couleur, photo }) => ({ id, nom, couleur, photo })), recomp: { ...etat.recomp, trouve: !!reg.v.recomp }, reglages: { zoom: naka ? Math.round(naka.z * 100) : reg.v.zoom, sons: reg.v.sons, veille: reg.v.veille, demarrage: reg.v.demarrage, roms: reg.v.roms, recomp: reg.v.recomp } });
+const noterReglages = () => noter({ profils: [...reg.v.profils].sort((a, b) => b.vu - a.vu).map(({ id, nom, couleur, photo, page, reprise: r }) => ({ id, nom, couleur, photo, reprise: r && r.page === page ? { titre: r.titre, t: r.t, d: r.d } : null })), recomp: { ...etat.recomp, trouve: !!reg.v.recomp }, reglages: { zoom: naka ? Math.round(naka.z * 100) : reg.v.zoom, sons: reg.v.sons, veille: reg.v.veille, ville: reg.v.ville && reg.v.ville.nom, demarrage: reg.v.demarrage, roms: reg.v.roms, recomp: reg.v.recomp } });
 const sys = f => path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', f);
 
 async function devant() { if (fen.isMinimized()) fen.restore(); fen.show(); fen.setAlwaysOnTop(true); fen.moveTop(); fen.focus(); fen.setAlwaysOnTop(false); if (!ESSAI || process.env.HOMETV_PREMIER) { await entree.dire('devant', String(fen.getNativeWindowHandle().readBigUInt64LE())).catch(() => {}); fen.focus(); } }
-async function accueil(ecran = 'accueil') { geste(); naka.cacher(); clavier(false); noter({ mode: 'menu', naka: { ...etat.naka, video: null } }); tv({ aller: ecran }); await devant(); fen.webContents.focus(); }
+async function accueil(ecran = 'accueil') { geste(); naka.cacher(); clavier(false); if (etat.mode === 'naka') { reg.garder(); noterReglages(); } noter({ mode: 'menu', naka: { ...etat.naka, video: null } }); tv({ aller: ecran }); await devant(); fen.webContents.focus(); }
 function clavier(on) { if (etat.clavier === on) return; noter({ clavier: on }); naka.mettreClavier(on); if (on) fen.webContents.focus(); else if (etat.mode === 'naka' && naka.c) naka.c.focus(); }
 function geste() { dernierGeste = Date.now(); if (etat.enVeille) { noter({ enVeille: false }); return true; } return false; }
 
@@ -32,7 +33,10 @@ function geste() { dernierGeste = Date.now(); if (etat.enVeille) { noter({ enVei
 const VK = { haut: 0x26, bas: 0x28, gauche: 0x25, droite: 0x27, ok: 0x0D, retour: 0x1B };
 // Qui pilote ? Avec le téléphone, on écrit sur son clavier : celui de la TV reste fermé.
 function piloter(source) { const tel = source === 'iphone'; if (etat.telephone === tel) return; noter({ telephone: tel }); if (tel && etat.clavier && etat.mode === 'naka') clavier(false); }
+// Une manette qui imite aussi un clavier enverrait tout en double.
+let derniere = ['', 0];
 function action(a, source) {
+  if (source === 'tv') { const t = Date.now(); if (derniere[0] === a && t - derniere[1] < 45) return; derniere = [a, t]; }
   piloter(source);
   if (geste()) return;
   if (a === 'accueil') return accueil();
@@ -112,7 +116,7 @@ let cumul = 0; function defilerMenu(d) { cumul += d; while (Math.abs(cumul) > 90
 // Commandes ouvertes à la TV et à l'iPhone.
 const COMMUNES = {
   action: (a, s) => action(String(a), s), accueil: () => accueil(),
-  aller: async a => { if (!['accueil', 'profils', 'fichiers', 'bluetooth', 'parametres', 'alimentation'].includes(a)) return; await accueil(a); },
+  aller: async a => { if (!['accueil', 'profils', 'fichiers', 'bluetooth', 'parametres', 'alimentation', 'meteo', 'fonds'].includes(a)) return; await accueil(a); },
   recomp: async (_, s) => { geste(); try { await lancerRecomp(); } catch (e) { if (s === 'iphone') message(e.message); throw e; } },
   recompFermer: async () => { if (!appli) return; if (!await entree.dire('fermer', [...appli.pids])) throw err('Aucune fenêtre à fermer'); },
   naka: id => { geste(); const p = profil(id); p.vu = Math.max(...reg.v.profils.map(x => x.vu)) + 1; reg.garder(); noterReglages(); noter({ mode: 'naka', naka: { profil: id, nom: p.nom, video: null, ecrit: false, page: etat.naka.profil === id ? etat.naka.page : null } }); naka.ouvrir(p); devant().then(() => naka.c && naka.c.focus()); },
@@ -134,27 +138,36 @@ const COMMUNES = {
   btAssocier: async id => { const x = etat.bt.trouves.find(y => y.id === id); if (!x) throw err('Relance la recherche'); const s = await bt.dire('btassocier', id, 60000); if (!/^(Paired|AlreadyPaired)$/.test(s)) throw err('L’association a échoué. Remets la manette en mode association.'); noterBt({ trouves: etat.bt.trouves.filter(y => y.id !== id) }); message(x.nom + ' est associée'); await listerBt(); },
   btOublier: async id => { if (!etat.bt.liste.some(y => y.id === id)) return; const s = await bt.dire('btoublier', id, 30000); if (!/^(Unpaired|AlreadyUnpaired)$/.test(s)) throw err('Windows a refusé d’oublier cet appareil'); await listerBt(); },
   profil: a => { const p = profil(a.id); if (typeof a.nom === 'string') p.nom = a.nom.trim().slice(0, 24) || p.nom; if (/^#[0-9a-f]{6}$/i.test(a.couleur || '')) p.couleur = a.couleur; if (a.photo === '' || (typeof a.photo === 'string' && a.photo.length < 600000 && /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(a.photo))) p.photo = a.photo; reg.garder(); noterReglages(); },
+  fond: k => fonds.choisir(k), fondSuppr: k => fonds.supprimer(k), fondDuree: () => fonds.duree(),
+  sons: () => { reg.changer({ sons: !reg.v.sons }); noterReglages(); }, veilleMin: () => { const l = [2, 5, 10, 15, 0]; reg.changer({ veille: l[(l.indexOf(reg.v.veille) + 1) % l.length] }); noterReglages(); },
+  majChercher: () => maj.chercher(), villes: async n => { try { return await Meteo.chercherVille(n); } catch { throw err('La recherche de ville ne répond pas'); } },
+  ville: async v => { if (v && !(typeof v.nom === 'string' && Math.abs(v.lat) <= 90 && Math.abs(v.lon) <= 180)) return; reg.changer({ ville: v ? { nom: v.nom.slice(0, 60), lat: Number(v.lat), lon: Number(v.lon) } : null }); noter({ meteo: null }); noterReglages(); await suivreMeteo(); },
+  chercher: t => { t = String(t || '').trim().slice(0, 120); if (t && etat.mode === 'naka') naka.chercher(t); },
   recalbox: async (_, s) => { geste(); try { await lancerRecalbox(); } catch (e) { noter({ recalbox: Recalbox.trouver(GRUB) !== null }); if (s === 'iphone') message(e.message); throw e; } },
   bureau: () => { naka.cacher(); clavier(false); noter({ mode: 'menu' }); tv({ aller: 'accueil' }); fen.minimize(); suivreBarre(); },
-  alimentation: a => { if (a !== 'eteindre' && a !== 'redemarrer') return; if (SIMULE) { message(a === 'eteindre' ? 'Simulation : le PC s’éteindrait' : 'Simulation : le PC redémarrerait'); return; } message(a === 'eteindre' ? 'Le PC s’éteint…' : 'Le PC redémarre…'); spawn(sys('shutdown.exe'), [a === 'eteindre' ? '/s' : '/r', '/t', '3'], { windowsHide: true, stdio: 'ignore' }); }
+  alimentation: a => { if (a !== 'eteindre' && a !== 'redemarrer') return; reg.garder(); if (SIMULE) { message(a === 'eteindre' ? 'Simulation : le PC s’éteindrait' : 'Simulation : le PC redémarrerait'); return; } message(a === 'eteindre' ? 'Le PC s’éteint…' : 'Le PC redémarre…'); spawn(sys('shutdown.exe'), [a === 'eteindre' ? '/s' : '/r', '/t', '3'], { windowsHide: true, stdio: 'ignore' }); }
 };
 // Réservées à la TV.
 const TV = {
   pret: () => etat, ecran: a => noter({ ecran: { nom: String(a.nom), titre: String(a.titre), edite: a.edite || null } }), geste: () => { geste(); }, manettes: n => { if (n !== etat.manettes) noter({ manettes: n }); },
   clavier: on => clavier(!!on), touche: k => { if (etat.mode === 'naka' && k === 'Backspace') naka.touche(k); }, veille: () => noter({ enVeille: true }),
-  sons: () => { reg.changer({ sons: !reg.v.sons }); noterReglages(); }, veilleMin: () => { const l = [2, 5, 10, 15, 0]; reg.changer({ veille: l[(l.indexOf(reg.v.veille) + 1) % l.length] }); noterReglages(); },
+  fondImage: async a => { const d = await fonds.lire(a.cle, a.mini); return d ? 'data:image/jpeg;base64,' + d.toString('base64') : ''; },
   demarrage: () => { reg.changer({ demarrage: !reg.v.demarrage }); auDemarrage(); noterReglages(); },
   parcourir: d => d ? { d, items: dossiers(d), exe: (() => { try { return fs.readdirSync(d).filter(f => /\.exe$/i.test(f)).map(f => path.join(d, f)); } catch { return []; } })() } : { d: '', items: disques(), exe: [] },
   romsAjouter: d => { if (!fs.statSync(d).isDirectory()) return; if (!reg.v.roms.some(x => x.toLowerCase() === d.toLowerCase())) reg.changer({ roms: [...reg.v.roms, d] }); noterReglages(); return ouvrirDossier(); },
   romsRetirer: d => { reg.changer({ roms: reg.v.roms.filter(x => x !== d) }); noterReglages(); return ouvrirDossier(); },
   romsDetecter: () => { const l = detecterRoms().filter(d => !reg.v.roms.some(x => x.toLowerCase() === d.toLowerCase())); if (l.length) reg.changer({ roms: [...reg.v.roms, ...l] }); noterReglages(); ouvrirDossier(); return l.length; },
   recompChemin: f => { if (!/\.exe$/i.test(f) || !fs.existsSync(f)) throw err('Choisis un fichier .exe'); reg.changer({ recomp: f }); noterReglages(); }, recompDetecter: () => { const f = detecterRecomp(); if (f) reg.changer({ recomp: f }); noterReglages(); return f; },
-  qr: () => etat.adresse ? QR.toDataURL(etat.adresse, { margin: 2, width: 480, color: { dark: '#070a14', light: '#ffffff' } }) : '', majChercher: () => maj.chercher(), majInstaller: () => maj.installer()
+  qr: () => etat.adresse ? QR.toDataURL(etat.adresse, { margin: 2, width: 480, color: { dark: '#15181d', light: '#ffffff' } }) : '', majInstaller: () => maj.installer()
 };
+let fonds; const noterFond = () => { const f = fonds.etat(); if (JSON.stringify(f) !== JSON.stringify(etat.fond)) { noter({ fond: f }); if (naka) naka.habiller(); } };
+let encore; async function suivreMeteo() { clearTimeout(encore); const v = reg.v.ville; if (!v) return; try { const m = await Meteo.temps(v); if (reg.v.ville === v) noter({ meteo: m }); } catch (e) { journal('meteo', e.message); encore = setTimeout(suivreMeteo, 30000); if (etat.meteo && Date.now() - etat.meteo.vu > 3 * 3600000) noter({ meteo: null }); } }
 const auDemarrage = () => { if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: reg.v.demarrage, args: ['--demarrage'] }); };
 
+// On retient où en est la vidéo de chaque profil, pour l'afficher sur l'accueil.
+function suivreReprise(v) { const p = v && v.d > 300 && etat.mode === 'naka' && reg.v.profils.find(x => x.id === etat.naka.profil); if (!p || v.t < 30) return; p.reprise = v.d - v.t < 120 ? null : { page: p.page, titre: naka.titre(), t: v.t, d: v.d }; }
 function creerFenetre() {
-  fen = new BrowserWindow({ width: 1280, height: 720, fullscreen: !ESSAI, frame: !!ESSAI, show: false, useContentSize: true, backgroundColor: '#070a14', title: 'HOMETV', icon: path.join(__dirname, 'commun', 'icone.ico'), autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, 'preload-tv.js'), contextIsolation: true, sandbox: true, backgroundThrottling: false } });
+  fen = new BrowserWindow({ width: 1280, height: 720, fullscreen: !ESSAI, frame: !!ESSAI, show: false, useContentSize: true, backgroundColor: '#15181d', title: 'HOMETV', icon: path.join(__dirname, 'commun', 'icone.ico'), autoHideMenuBar: true, webPreferences: { preload: path.join(__dirname, 'preload-tv.js'), contextIsolation: true, sandbox: true, backgroundThrottling: false } });
   fen.setMenu(null); const page = path.join(__dirname, 'tv', 'index.html'), w = fen.webContents;
   w.setWindowOpenHandler(() => ({ action: 'deny' })); w.on('will-navigate', e => e.preventDefault());
   w.on('render-process-gone', () => { journal('interface TV relancée'); setTimeout(() => fen.isDestroyed() || w.reload(), 500); });
@@ -169,21 +182,22 @@ function creerFenetre() {
     if (quoi === 'bureau') { naka.cacher(); if (etat.mode === 'naka') { noter({ mode: 'menu' }); tv({ aller: 'accueil' }); } fen.minimize(); }
     if (quoi === 'revenir' && encore()) { journal('premier plan repris à', nom); await devant(); if (etat.mode === 'naka' && !etat.clavier && naka.c) naka.c.focus(); }
   }, 250));
-  naka = new Naka({ fenetre: fen, zoom: () => reg.v.zoom, pleinEcran: !ESSAI, journal, action: a => action(a, 'tv'), page: (id, url) => { const p = reg.v.profils.find(x => x.id === id); if (p && p.page !== url && !/login|connexion|auth|inscription|register/i.test(url)) { p.page = url; clearTimeout(noteAccueil); noteAccueil = setTimeout(() => reg.garder(), 1500); } },
-    noter: m => { if (m.erreur) message(m.erreur); if (m.ferme) { message('Naka s’est fermé'); accueil('profils'); } if ('video' in m && JSON.stringify(m.video) !== JSON.stringify(etat.naka.video)) { noter({ naka: { ...etat.naka, video: m.video } }); } if (m.page) { noter({ naka: { ...etat.naka, page: m.page } }); } if ('ecrit' in m && etat.mode === 'naka') { noter({ naka: { ...etat.naka, ecrit: m.ecrit } }); if (m.ecrit && !etat.telephone) clavier(true); } if (m.video && m.video.lit) dernierGeste = Date.now(); } });
+  fen.on('minimize', () => noter({ cache: true })); for (const x of ['restore', 'show', 'focus']) fen.on(x, () => { if (etat.cache && !fen.isMinimized()) noter({ cache: false }); });
+  naka = new Naka({ fenetre: fen, theme: () => fonds.theme(), zoom: () => reg.v.zoom, pleinEcran: !ESSAI, journal, action: a => action(a, 'tv'), page: (id, url) => { const p = reg.v.profils.find(x => x.id === id); if (p && p.page !== url && !/login|connexion|auth|inscription|register/i.test(url)) { p.page = url; clearTimeout(noteAccueil); noteAccueil = setTimeout(() => reg.garder(), 1500); } },
+    noter: m => { if (m.erreur) message(m.erreur); if (m.ferme) { message('Naka s’est fermé'); accueil('profils'); } if ('video' in m && JSON.stringify(m.video) !== JSON.stringify(etat.naka.video)) { noter({ naka: { ...etat.naka, video: m.video } }); suivreReprise(m.video); } if (m.page) { noter({ naka: { ...etat.naka, page: m.page } }); } if ('ecrit' in m && etat.mode === 'naka') { noter({ naka: { ...etat.naka, ecrit: m.ecrit } }); if (m.ecrit && !etat.telephone) clavier(true); } if (m.video && m.video.lit) dernierGeste = Date.now(); } });
   w.on('before-input-event', () => { dernierGeste = Date.now(); }); return w.loadURL(pathToFileURL(page).href);
 }
 const pret = app.whenReady().then(async () => {
   reg = new Reglages(app.getPath('userData')); if (!reg.v.recomp || !fs.existsSync(reg.v.recomp)) reg.changer({ recomp: detecterRecomp() }); if (reg.neuf && !ESSAI) reg.changer({ roms: detecterRoms() });
   if (DEV && !reg.v.roms.length) { const d = path.join(app.getPath('userData'), 'ROMs'); for (const x of ['GameCube', 'Nintendo 64/Hacks', 'PlayStation', 'Super Nintendo']) fs.mkdirSync(path.join(d, x), { recursive: true }); reg.changer({ roms: [d] }); }
-  noter({ recalbox: Recalbox.trouver(GRUB) !== null }); auDemarrage(); noterReglages(); await ouvrirDossier().catch(() => {});
+  noter({ recalbox: Recalbox.trouver(GRUB) !== null }); fonds = new Fonds({ dossier: app.getPath('userData'), reg, changement: noterFond, journal, enLigne: !ESSAI || !!process.env.HOMETV_UNE }); noterFond(); auDemarrage(); noterReglages(); await ouvrirDossier().catch(() => {});
   ipcMain.handle('tv', async (e, c, a) => { if (e.sender !== fen.webContents || e.senderFrame !== fen.webContents.mainFrame) return { e: 'refus' }; const f = Object.hasOwn(TV, c) ? TV[c] : Object.hasOwn(COMMUNES, c) ? COMMUNES[c] : null; if (!f) return { e: 'inconnue' }; if (['clic', 'pointeur', 'molette', 'geste'].includes(c)) piloter('tv'); try { return { v: await f(a, 'tv') }; } catch (x) { if (!x.clair) journal(c, x.stack); return { e: x.clair ? x.message : 'Action impossible' }; } });
   await creerFenetre();
   maj = suivreMaj({ app, journal, noter: m => noter({ maj: { ...m } }), auRepos: () => etat.mode === 'menu' && !appli && !etat.transferts.length && Date.now() - dernierGeste > 120000 });
-  serveur = new Serveur({ port: ESSAI ? 0 : reg.v.port, hote: ESSAI || process.env.HOMETV_LOCAL ? '127.0.0.1' : '0.0.0.0', etat: () => etat, envoi: recevoir, nombre: n => { if (n !== etat.iphones) noter({ iphones: n }); },
-    commande: async (c, a) => { if (!Object.hasOwn(COMMUNES, c)) throw err('Commande inconnue'); if (['action', 'clic', 'pointeur', 'molette', 'page', 'texte', 'entree', 'aller', 'naka'].includes(c)) piloter('iphone'); const v = await COMMUNES[c](a, 'iphone'); return c === 'ranger' ? v : null; } });
+  serveur = new Serveur({ port: ESSAI ? 0 : reg.v.port, hote: ESSAI || process.env.HOMETV_LOCAL ? '127.0.0.1' : '0.0.0.0', etat: () => etat, envoi: recevoir, fond: fonds, nombre: n => { if (n !== etat.iphones) noter({ iphones: n }); },
+    commande: async (c, a) => { if (!Object.hasOwn(COMMUNES, c)) throw err('Commande inconnue'); if (['action', 'clic', 'pointeur', 'molette', 'page', 'texte', 'entree', 'aller', 'naka'].includes(c)) piloter('iphone'); const v = await COMMUNES[c](a, 'iphone'); return c === 'ranger' || c === 'villes' ? v : null; } });
   try { await serveur.demarrer(); const m = () => { const a = adresse(serveur.port); if (a !== etat.adresse) noter({ adresse: a }); }; m(); setInterval(m, 20000); } catch (e) { journal('serveur', e.message); message('La télécommande iPhone est indisponible : le port ' + reg.v.port + ' est déjà utilisé'); }
-  suivreBarre(); setInterval(suivreBarre, 1000);
+  suivreBarre(); setInterval(suivreBarre, 1000); suivreMeteo(); setInterval(suivreMeteo, 20 * 60000); fonds.suivre(); setInterval(() => { noterFond(); fonds.suivre(); }, 60000);
   lireSon(); setInterval(() => { if (etat.mode !== 'naka' && !etat.enVeille && etat.mode === 'menu' && reg.v.veille && Date.now() - dernierGeste > reg.v.veille * 60000 && fen.isVisible() && !fen.isMinimized()) noter({ enVeille: true }); }, 5000);
   return { fen, naka, etat, serveur, reg, COMMUNES, TV };
 });

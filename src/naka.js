@@ -11,7 +11,7 @@ class Naka {
   get c() { return this.vue && !this.vue.webContents.isDestroyed() ? this.vue.webContents : null; }
   ouvrir(p) {
     if (this.profil !== p.id || !this.c) { this.fermer(); this.creer(p); }
-    this.vue.setVisible(true); this.visible = true; this.cadrer(); this.c.focus();
+    this.vue.setVisible(true); this.visible = true; this.cadrer(); this.habiller(); this.c.focus();
     clearInterval(this.suivi); this.suivi = setInterval(() => this.lire(), 1000);
   }
   creer(p) {
@@ -24,7 +24,7 @@ class Naka {
     const revenir = () => { clearTimeout(retour); retour = null; if (c.isDestroyed() || chezNaka(c.getURL())) return; const h = c.navigationHistory; let i = h.getActiveIndex(); while (i >= 0 && !chezNaka(h.getEntryAtIndex(i).url)) i--; i >= 0 ? h.goToIndex(i) : c.loadURL(URL_NAKA).catch(() => {}); };
     c.on('did-navigate', (_, url) => { this.agrandir(); clearTimeout(retour); retour = null; if (chezNaka(url)) page(url); else if (/^https?:/.test(url)) retour = setTimeout(revenir, 3000); });
     c.on('did-navigate-in-page', (_, url, main) => { if (main) page(url); });
-    c.on('dom-ready', () => { this.agrandir(); if (retour) { clearTimeout(retour); retour = setTimeout(revenir, 600); } });
+    c.on('dom-ready', () => { this.agrandir(); this.habiller(); if (retour) { clearTimeout(retour); retour = setTimeout(revenir, 600); } });
     c.on('did-fail-load', (_, code, d, url, main) => { if (main && code !== -3 && chezNaka(url)) { this.journal('naka', code + ' ' + d); this.noter({ erreur: 'Naka ne répond pas. Vérifie la connexion Internet.' }); } });
     // Une pub ouverte par un vrai appui se charge normalement, puis sa fenêtre se referme.
     c.setWindowOpenHandler(({ url }) => !/^(https?:|about:blank)/.test(url) ? { action: 'deny' } : { action: 'allow', overrideBrowserWindowOptions: { show: false, parent: this.fenetre, frame: false, autoHideMenuBar: true, skipTaskbar: true, webPreferences: { partition, sandbox: true, contextIsolation: true, preload: undefined } } });
@@ -47,6 +47,10 @@ class Naka {
   // Taille de Naka. La page garde au moins 1024 points de large, sinon le site passerait en version mobile.
   get tailles() { const w = this.fenetre.getContentSize()[0]; return [100, 110, 125, 150, 175].filter(z => z === 100 || w < 50 || w / z * 100 >= 1024); }
   get z() { const v = Number(this.zoom && this.zoom()) || 100; return Math.max(100, ...this.tailles.filter(t => t <= v)) / 100; }
+  // Curseur et cadre aux couleurs du fond d'écran.
+  habiller() { if (this.c && this.theme) { const { ac, halo } = this.theme(); this.c.send('naka', { theme: { ac, halo } }); } }
+  chercher(t) { if (this.c && !this.enPub) { this.c.loadURL(URL_NAKA + '/search?q=' + encodeURIComponent(t)).catch(() => {}); this.c.focus(); } }
+  titre() { return this.c ? this.c.getTitle().replace(/\s*[|·•–—-]\s*naka.*$/i, '').replace(/^naka\s*[|·•–—-]\s*/i, '').trim().slice(0, 60) : ''; }
   agrandir() { if (this.c && Math.abs(this.c.getZoomFactor() - this.z) > 0.005) this.c.setZoomFactor(this.z); }
   cadrer() { if (!this.vue) return; const [w, h] = this.fenetre.getContentSize(); if (w < 50 || h < 50) return; this.w = w; this.h = this.clavier ? Math.round(h * 0.52) : h; this.vue.setBounds({ x: 0, y: 0, width: w, height: this.h }); this.agrandir(); this.x = this.x > 1 ? Math.min(this.x, w - 2) : w / 2; this.y = this.y > 1 ? Math.min(this.y, this.h - 2) : this.h / 2; }
   mettreClavier(on) { this.clavier = on; this.cadrer(); if (on && this.c) setTimeout(() => this.c && this.c.send('naka', { montrer: true }), 80); }

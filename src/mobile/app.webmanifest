@@ -1,1 +1,1 @@
-{ "name": "HOMETV", "short_name": "HOMETV", "start_url": "/", "display": "standalone", "background_color": "#070a14", "theme_color": "#070a14", "icons": [{ "src": "/icone-512.png", "sizes": "512x512", "type": "image/png" }] }
+{ "name": "HomeTV", "short_name": "HomeTV", "start_url": "/", "display": "standalone", "background_color": "#15181d", "theme_color": "#15181d", "icons": [{ "src": "/icone-512.png", "sizes": "512x512", "type": "image/png" }] }

@@ -1,0 +1,387 @@
+{
+ "base": [
+  {
+   "id": "montagne",
+   "n": "Montagne",
+   "c": "#939a8e",
+   "a": "Myrabella",
+   "l": "CC BY-SA 3.0"
+  },
+  {
+   "id": "lac",
+   "n": "Lac",
+   "c": "#75858f",
+   "a": "Chensiyuan",
+   "l": "CC BY-SA 4.0"
+  },
+  {
+   "id": "plage",
+   "n": "Plage",
+   "c": "#4592cf",
+   "a": "Diego Delso",
+   "l": "CC BY-SA 4.0"
+  },
+  {
+   "id": "automne",
+   "n": "Automne",
+   "c": "#a0754f",
+   "a": "Rbrechko",
+   "l": "CC BY-SA 4.0"
+  },
+  {
+   "id": "dunes",
+   "n": "Dunes",
+   "c": "#867e74",
+   "a": "Ellebedeva",
+   "l": "CC BY-SA 4.0"
+  },
+  {
+   "id": "aube",
+   "n": "Aube",
+   "c": "#5d6b81",
+   "a": "Dmytro Balkhovitin",
+   "l": "CC BY-SA 4.0"
+  },
+  {
+   "id": "crepuscule",
+   "n": "Crépuscule",
+   "c": "#a47d8d",
+   "a": "Bartosz Dworski",
+   "l": "CC BY-SA 3.0 pl"
+  },
+  {
+   "id": "nuit",
+   "n": "Nuit",
+   "c": "#485d8b",
+   "a": "Uoaei1",
+   "l": "CC BY-SA 4.0"
+  }
+ ],
+ "une": [
+  {
+   "f": "2909 vallon moy res.jpg",
+   "a": "Berrucomons",
+   "l": "CC BY-SA 3.0"
+  },
+  {
+   "f": "AB BDe 4-4 Jakobsbad - Urnäsch.jpg",
+   "a": "Kabelleger / David Gubler",
+   "l": "CC BY-SA 3.0"
+  },
+  {
+   "f": "Amanhecer no Hercules --.jpg",
+   "a": "Carlos Perez Couto",
+   "l": "CC BY-SA 3.0"
+  },
+  {
+   "f": "Araucárias ao fundo Parque Nacional da Serra da Bocaina - denoise.jpg",
+   "a": "Heris Luiz Cordeiro Rocha",
+   "l": "CC BY-SA 3.0"
+  },
+  {
+   "f": "2015 Ribblehead Viaduct 1.jpg",
+   "a": "Kreuzschnabel",
+   "l": "CC BY-SA 3.0"
+  },
+  {
+   "f": "2015 Swaledale from Kisdon Hill.jpg",
+   "a": "Kreuzschnabel",
+   "l": "CC BY-SA 3.0"
+  },
+  {
+   "f": "ARG-2016-Aerial-Tierra del Fuego (Ushuaia)–Valle Carbajal 01.jpg",
+   "a": "Godot13",
+   "l": "CC BY-SA 4.0"
+  },
+  {
+   "f": "Alone in the unspoilt wilderness (Unsplash).jpg",
+   "a": "David Marcu",
+   "l": "CC0"
+  },
+  {
+   "f": "Algar do Carvao, isla de Terceira, Azores, Portugal, 2020-07-25, DD 68-70 HDR.jpg",
+   "a": "Diego Delso",
+   "l": "CC BY-SA 4.0"
+  },
+  {
+   "f": "Crepuscular rays at Sunset near Waterberg Plateau.jpg",
+   "a": "Alchemist-hp",
+   "l": "FAL"
+  },
+  {
+   "f": "Blassenstein Erlauftal mit Nebel 02 Panorama.JPG",
+   "a": "Uoaei1",
+   "l": "CC BY-SA 3.0"
+  },
+  {
+   "f": "Cirque de Gavarnie, Haute-Pyrénées, France.jpg",
+   "a": "Benh LIEU SONG",
+   "l": "CC BY-SA 2.0"
+  },
+  {
+   "f": "Dune de sable au parc Culturel De l'Ahaggar crop.jpg",
+   "a": "Hamza-sia",
+   "l": "CC BY-SA 3.0"
+  },
+  {
+   "f": "Bergtocht van Gimillan (1805m.) naar Colle Tsa Sètse in Cogne Valley (Italië). Waterval boven Gimillan gedeeltelijk in de mist 03.jpg",
+   "a": "Dominicus Johannes Bergsma",
+   "l": "CC BY-SA 4.0"
+  },
+  {
+   "f": "Isla del Pescado, Salar de Uyuni, Bolivia, 2016-02-04, DD 42.JPG",
+   "a": "Diego Delso",
+   "l": "CC BY-SA 4.0"
+  },
+  {
+   "f": "Catedrales de Tara, Chile, 2016-02-07, DD 62.JPG",
+   "a": "Diego Delso",
+   "l": "CC BY-SA 4.0"
+  },
+  {
+   "f": "Dike in Frontignan.jpg",
+   "a": "Christian Ferrer",
+   "l": "CC BY 4.0"
+  },
+  {
+   "f": "Dead Vlei, Sossusvlei, Namibia, 2018-08-06, DD 086.jpg",
+   "a": "Diego Delso",
+   "l": "CC BY-SA 4.0"
+  },
+  {
+   "f": "Casal de turistas caminha em uma duna, enquanto o dia morre nos Lençóis Maranhenses (edited).jpg",
+   "a": "Julio Cesar Goncalves Corrêa",
+   "l": "CC BY-SA 4.0"
+  },
+  {
+   "f": "IT Pforzheimer Huette.jpg",
+   "a": "Daniel Schwen",
+   "l": "CC BY-SA 4.0"
+  },
+  {
+   "f": "Grose Valley, NSW, Australia - April 2013.jpg",
+   "a": "Diliff",
+   "l": "CC BY-SA 3.0"
+  },
+  {
+   "f": "Gullfoss, Suðurland, Islandia, 2014-08-16, DD 119.JPG",
+   "a": "Diego Delso",
+   "l": "CC BY-SA 4.0"
+  },
+  {
+   "f": "Gullfoss, Suðurland, Islandia, 2014-08-16, DD 123.JPG",
+   "a": "Diego Delso",
+   "l": "CC BY-SA 4.0"
+  },
+  {
+   "f": "Guaratiba morning.jpg",
+   "a": "Jonathan Wilkins",
+   "l": "CC BY-SA 3.0"
+  },
+  {
+   "f": "Fucus vesiculosus at Lyngen fjord, Troms, Norway, 2015 September.jpg",
+   "a": "Ximonic",
+   "l": "CC BY-SA 4.0"
+  },
+  {
+   "f": "Glen Coe Rainbow.jpg",
+   "a": "Colin",
+   "l": "CC BY-SA 4.0"
+  },
+  {
+   "f": "Gasoducto junto a la B-145, Chile, 2016-02-09, DD 32.JPG",
+   "a": "Diego Delso",
+   "l": "CC BY-SA 4.0"
+  },
+  {
+   "f": "Kleinarl Jägersee 20180209.jpg",
+   "a": "Uoaei1",
+   "l": "CC BY-SA 4.0"
+  },
+  {
+   "f": "Hvannhagi 9.jpg",
+   "a": "kallerna",
+   "l": "CC BY-SA 4.0"
+  },
+  {
+   "f": "Fiordo de Geiranger desde Flydalsjuvet, Noruega, 2019-09-07, DD 59.jpg",
+   "a": "Diego Delso",
+   "l": "CC BY-SA 4.0"
+  },
+  {
+   "f": "Front view of a wooden footbridge over a lagoon, trees and mountains in Vang Vieng, Laos.jpg",
+   "a": "Basile Morin",
+   "l": "CC BY-SA 4.0"
+  },
+  {
+   "f": "Himalayas, Nepal.jpg",
+   "a": "Vyacheslav Argenberg",
+   "l": "CC BY 4.0"
+  },
+  {
+   "f": "Granite boulder formations near the Monsanto Castle at sunrise, Aldeia de Monsanto, Portugal (2) julesvernex2-3.jpg",
+   "a": "Jules Verne Times Two",
+   "l": "CC BY-SA 4.0"
+  },
+  {
+   "f": "Hydrangea macrophylla in front of Seongsan Ilchulbong volcano at blue hour in Jeju Island South Korea.jpg",
+   "a": "Basile Morin",
+   "l": "CC BY-SA 4.0"
+  },
+  {
+   "f": "Field of Iceland poppies in the flower garden near Cheomseongdae Observatory in Gyeongju South Korea.jpg",
+   "a": "Basile Morin",
+   "l": "CC BY-SA 4.0"
+  },
+  {
+   "f": "20090719 Crkva Gospa od Zdravlja Kotor Bay Montenegro.jpg",
+   "a": "Ggia",
+   "l": "CC BY-SA 3.0"
+  },
+  {
+   "f": "Bali Khila Rajgad Maharashtra.jpg",
+   "a": "Cj.samson",
+   "l": "CC BY 3.0"
+  },
+  {
+   "f": "From Tennfjorden towards Raftsundet, Hinnøya, Norway, 2015 September - 2.jpg",
+   "a": "Ximonic",
+   "l": "CC BY-SA 3.0"
+  },
+  {
+   "f": "Afternoon at Tennfjorden, Raftsundet, Hinnøya, Norway, 2015 September.jpg",
+   "a": "Ximonic",
+   "l": "CC BY-SA 3.0"
+  },
+  {
+   "f": "Afternoon at Tennfjorden, Raftsundet, Hinnøya, Norway, 2015 September (02).jpg",
+   "a": "Ximonic",
+   "l": "CC BY-SA 3.0"
+  },
+  {
+   "f": "Flatirons Sunrise.jpg",
+   "a": "Tyler Cipriani",
+   "l": "CC BY-SA 4.0"
+  },
+  {
+   "f": "21-224-5054 NNP Synevyr RB 18.jpg",
+   "a": "Rbrechko",
+   "l": "CC BY-SA 4.0"
+  },
+  {
+   "f": "Almsee Nordbucht-4224.jpg",
+   "a": "Isiwal",
+   "l": "CC BY-SA 4.0"
+  },
+  {
+   "f": "A small loch in the saddle between Beinn an Dothaidh and Beinn Dorain, Scotland 01.jpg",
+   "a": "Michal Klajban",
+   "l": "CC BY-SA 4.0"
+  },
+  {
+   "f": "Caucasus, Ingushetia, Ингушские боевые и смотровые башни на закате, горы Кавказа.jpg",
+   "a": "Vyacheslav Argenberg",
+   "l": "CC BY 4.0"
+  },
+  {
+   "f": "Crimea, Ai-Petri, low clouds.jpg",
+   "a": "Dmytro Balkhovitin",
+   "l": "CC BY-SA 4.0"
+  },
+  {
+   "f": "Evening on Kathleen Lake.jpg",
+   "a": "Jakub Fryš",
+   "l": "CC BY-SA 4.0"
+  },
+  {
+   "f": "1 lake louise pano 2019.jpg",
+   "a": "Chensiyuan",
+   "l": "CC BY-SA 4.0"
+  },
+  {
+   "f": "Dagestan-015.jpg",
+   "a": "Alexander Novikov",
+   "l": "CC BY-SA 4.0"
+  },
+  {
+   "f": "Chara Sands before it rains - Kalarsky District, Zabaykalsky Krai, Siberia.jpg",
+   "a": "Ellebedeva",
+   "l": "CC BY-SA 4.0"
+  },
+  {
+   "f": "Aerial image of Stromboli (view from the northeast).jpg",
+   "a": "Carsten Steger",
+   "l": "CC BY-SA 4.0"
+  },
+  {
+   "f": "Breathtaking beauty of Dzukou Valley in Manipur-Nagaland border (edit).jpg",
+   "a": "Samudra Bikash Hazarika",
+   "l": "CC BY-SA 4.0"
+  },
+  {
+   "f": "Bussaglia plage Serriera.jpg",
+   "a": "Myrabella",
+   "l": "CC BY-SA 3.0"
+  },
+  {
+   "f": "Parque Estadual Ilha do Mel.jpg",
+   "a": "Kendy Fujita",
+   "l": "CC BY-SA 3.0"
+  },
+  {
+   "f": "Chimney Rock Trail Point Reyes December 2016 panorama 1.jpg",
+   "a": "King of Hearts",
+   "l": "CC BY-SA 4.0"
+  },
+  {
+   "f": "Meybille Bay 07.jpg",
+   "a": "Krzysztof Golik",
+   "l": "CC BY-SA 4.0"
+  },
+  {
+   "f": "Havelock Island, Mangrove tree on the beach, Andaman Islands.jpg",
+   "a": "Vyacheslav Argenberg",
+   "l": "CC BY 4.0"
+  },
+  {
+   "f": "Nosy Iranja, Madagascar, 2025-09-17, DD 21.jpg",
+   "a": "Diego Delso",
+   "l": "CC BY-SA 4.0"
+  },
+  {
+   "f": "Gentau Pic du Midi Ossau.jpg",
+   "a": "Myrabella",
+   "l": "CC BY-SA 3.0"
+  },
+  {
+   "f": "Eilean Donan Castle, Scotland - Jan 2011.jpg",
+   "a": "Diliff",
+   "l": "CC BY-SA 3.0"
+  },
+  {
+   "f": "2011-08-01 10-31-42 Switzerland Segl-Maria.jpg",
+   "a": "Hansueli Krapf",
+   "l": "CC BY-SA 3.0"
+  },
+  {
+   "f": "2014 Paczków, staw.jpg",
+   "a": "Jacek Halicki",
+   "l": "CC BY-SA 3.0"
+  },
+  {
+   "f": "Dolina Baryczy 1.jpg",
+   "a": "Bartosz Dworski",
+   "l": "CC BY-SA 3.0 pl"
+  },
+  {
+   "f": "Aurora amazônica no Lago do Cuniã.jpg",
+   "a": "RodrigoErse",
+   "l": "CC BY-SA 4.0"
+  },
+  {
+   "f": "Gokyo Ri summit, Gokyo Lake, Nepal, Himalayas.jpg",
+   "a": "Vyacheslav Argenberg",
+   "l": "CC BY 4.0"
+  }
+ ]
+}

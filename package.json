@@ -1,13 +1,13 @@
 {
   "name": "hometv",
   "productName": "HOMETV",
-  "version": "0.2.3",
+  "version": "0.3.0",
   "private": true,
   "description": "Interface de console de salon pour Windows",
   "main": "src/main.js",
   "scripts": {
     "start": "electron .",
-    "test": "node --test tests/fichiers.test.js tests/recalbox.test.js tests/premierplan.test.js",
+    "test": "node --test tests/fichiers.test.js tests/recalbox.test.js tests/premierplan.test.js tests/manette.test.js",
     "essai": "electron tests/ensemble.js",
     "essai-iphone": "electron tests/iphone.js",
     "icones": "electron outils/icones.js",

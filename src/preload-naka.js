@@ -15,7 +15,10 @@ if (window.top === window) {
   // Une fenêtre qui se ferme envoie un ou deux faux mouvements : il en faut trois de suite pour croire à une vraie souris.
   let coups = 0, dernierCoup = 0;
   addEventListener('mousemove', e => { const x = e.screenX, y = e.screenY; setTimeout(() => { const t = Date.now(); if (t - injecte < 200) { coups = 0; return; } if (Math.abs(x - sx) + Math.abs(y - sy) < 2) return; sx = x; sy = y; coups = t - dernierCoup < 400 ? coups + 1 : 1; dernierCoup = t; if (coups < 3) return; fleche(true); clearTimeout(tS); tS = setTimeout(() => fleche(false), 3000); }, 60); }, true);
-  const pret = () => { if (cadre && cadre.isConnected) return; cadre = boite('border:4px solid #fff;border-radius:14px;box-shadow:0 0 0 3px #1f49e0,0 0 28px #5d86ff;transition:left .1s,top .1s,width .1s,height .1s;display:none'); curseur = boite('width:28px;height:28px;border-radius:50%;background:#1f49e0cc;border:3px solid #fff;box-shadow:0 2px 10px #000;transform:translate(-50%,-50%);display:none'); bulle = boite('right:28px;top:28px;padding:14px 20px;border-radius:14px;background:#0c1330f5;color:#fff;font:500 20px sans-serif;display:none'); };
+  const pret = () => { if (cadre && cadre.isConnected) return; cadre = boite('border-radius:16px;transition:left .1s,top .1s,width .1s,height .1s;display:none'); curseur = boite('width:30px;height:30px;border-radius:50%;transform:translate(-50%,-50%);display:none'); bulle = boite('right:28px;top:28px;padding:14px 20px;border-radius:14px;background:#15181df2;color:#fff;font:600 20px Segoe UI,sans-serif;display:none'); habiller(); };
+  // Couleurs du fond choisi : disque blanc cerclé, et cadre lumineux comme dans HOMETV.
+  let th = { ac: '#23678f', halo: '#ffe79a' };
+  const habiller = () => { if (!cadre) return; cadre.style.border = '4px solid ' + th.halo; cadre.style.boxShadow = `0 0 0 2px ${th.ac},0 0 30px 6px ${th.halo}`; curseur.style.border = '4px solid ' + th.ac; curseur.style.background = `radial-gradient(circle,${th.ac} 0 4px,#fff 5px)`; curseur.style.boxShadow = '0 0 0 2px #fff,0 3px 12px #000b'; };
   const champ = e => !!e && (e.isContentEditable || e.tagName === 'TEXTAREA' || (e.tagName === 'INPUT' && !/^(button|submit|checkbox|radio|range|file|image|reset|color)$/i.test(e.type)));
   const actif = () => { let a = document.activeElement; while (a && a.shadowRoot && a.shadowRoot.activeElement) a = a.shadowRoot.activeElement; return a; };
   const voit = e => e.checkVisibility({ opacityProperty: true, visibilityProperty: true, contentVisibilityAuto: false });
@@ -97,6 +100,7 @@ if (window.top === window) {
     if (m.commandes === false) finCommandes();
     if (m.page) { const s = m.page === 'bas' ? 1 : -1; defile = 1; defilant().scrollBy({ top: s * innerHeight * 0.75, behavior: 'smooth' }); setTimeout(() => { if (el && !dedans(el.getBoundingClientRect())) { el = null; place(); } }, 500); }
     if (m.defile) { defile = 1; if (el && !dedans(el.getBoundingClientRect())) { el = null; place(); } }
+    if (m.theme) { th = m.theme; habiller(); }
     if (m.curseur) { injecte = Date.now(); fleche(false); modeCroix = false; const [x, y] = m.curseur, t = cliquable(sousPoint(x, y)); if (el !== t) { el = t; if (t) { place(); montrer(cadre); } else cadre.style.display = 'none'; montrer(curseur); } if (curseur.style.display === 'none') montrer(curseur); curseur.style.left = x + 'px'; curseur.style.top = y + 'px'; clearTimeout(tc); tc = setTimeout(() => { curseur.style.display = 'none'; if (!modeCroix) { cadre.style.display = 'none'; el = null; } }, 4000); }
     if (m.taper) { const [x, y] = m.taper; dernierAppui = Date.now(); env({ clic: aimant(x, y) || { x, y } }); dernier = false; setTimeout(ecrit, 150); }
     if (m.montrer) { const a = actif(); if (champ(a)) a.scrollIntoView({ block: 'center' }); }
