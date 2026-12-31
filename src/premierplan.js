@@ -4,14 +4,14 @@ const DEMARRER = /^(StartMenuExperienceHost|SearchHost|SearchApp|ShellExperience
 const PROTEGES = /^(consent|LogonUI|LockApp|winlogon|CredentialUIBroker|CredentialEnrollmentManager|SecHealthUI|SecurityHealthHost|smartscreen|Taskmgr|osk|TabTip|TextInputHost|Narrator|Magnify)$/i;
 // inactif : millisecondes depuis le dernier geste au vrai clavier ou à la vraie souris. Un geste récent veut dire que la personne l'a voulu.
 function decider({ mode, nom, inactif, moi }) {
-  if (mode === 'appli' || !nom || nom.toLowerCase() === moi.toLowerCase()) return 'laisser';
+  if (mode === 'appli' || mode === 'spotify' || !nom || nom.toLowerCase() === moi.toLowerCase()) return 'laisser';
   if (DEMARRER.test(nom)) return 'bureau';
   if (PROTEGES.test(nom) || !(inactif >= 3000)) return 'laisser';
   return 'revenir';
 }
 // La barre des tâches : true à masquer, false à montrer, null pour ne rien changer.
 function masquer({ mode, focus, reduit, nom, moi }) {
-  if (reduit && mode !== 'appli') return false; // bureau : une fenêtre réduite peut encore se croire active
+  if (mode === 'spotify') mode = 'appli'; if (reduit && mode !== 'appli') return false; // bureau : une fenêtre réduite peut encore se croire active
   if (focus && !reduit) return true; if (!nom) return null; if (DEMARRER.test(nom)) return false;
   if (nom.toLowerCase() === moi.toLowerCase()) return !reduit;
   return mode === 'appli' && !/^(explorer|Taskmgr)$/i.test(nom);

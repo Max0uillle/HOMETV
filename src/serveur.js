@@ -15,7 +15,7 @@ function adresse(port) {
   l.sort((a, b) => note(b) - note(a)); return l[0] ? `http://${l[0].ip}:${port}` : '';
 }
 class Serveur {
-  constructor({ port, hote, etat, commande, envoi, nombre, fond }) { Object.assign(this, { port, hote, etat, commande, envoi, nombre, fond }); }
+  constructor({ port, hote, etat, commande, envoi, nombre, fond, pochette }) { Object.assign(this, { port, hote, etat, commande, envoi, nombre, fond, pochette }); }
   demarrer() {
     const s = this.http = http.createServer((q, r) => this.requete(q, r).catch(e => { if (!r.headersSent) r.writeHead(e.clair ? 400 : 500, { 'Content-Type': 'application/json', Connection: 'close' }); r.end(JSON.stringify({ erreur: e.clair ? e.message : 'Erreur du PC' })); }));
     s.requestTimeout = 0;
@@ -49,6 +49,7 @@ class Serveur {
       this.fond.ajouter(Buffer.concat(l)); r.writeHead(204); return r.end();
     }
     const image = q.method === 'GET' && u.pathname.match(/^\/fond\/([a-z0-9-]+?)(-mini)?\.jpg$/); if (image) { const d = await this.fond.lire(image[1], !!image[2]); if (!d) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'max-age=604800' }); return r.end(d); }
+    const po = q.method === 'GET' && u.pathname.match(/^\/pochette\/([A-Za-z0-9_-]{8,80})\.jpg$/); if (po) { const d = this.pochette(po[1]); if (!d) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'max-age=604800' }); return r.end(d); }
     const f = PAGES[u.pathname]; if (q.method !== 'GET' || !f) { r.writeHead(404); return r.end(); }
     if (f.endsWith('.html')) r.setHeader('Content-Security-Policy', "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' ws:; frame-ancestors 'none'");
     r.writeHead(200, { 'Content-Type': TYPES[f.split('.').pop()] }); r.end(await fs.promises.readFile(path.join(__dirname, f)));

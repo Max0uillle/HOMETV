@@ -51,6 +51,7 @@ public static class Entree {
   public static bool Devant(IntPtr h) { uint q; uint t = GetWindowThreadProcessId(GetForegroundWindow(), out q), me = GetCurrentThreadId();
     if (IsIconic(h)) ShowWindow(h, 9); if (GetForegroundWindow() == h) return true; Touche(0xE8); bool a = t != me && AttachThreadInput(me, t, true); SetForegroundWindow(h); if (a) AttachThreadInput(me, t, false); System.Threading.Thread.Sleep(60); return GetForegroundWindow() == h; }
   public static int DevantPids(uint[] pids) { IntPtr best = IntPtr.Zero; long size = -1; foreach (var h in Fen(new HashSet<uint>(pids))) { R r; GetWindowRect(h, out r); long s = IsIconic(h) ? 1000000 : (long)(r.r - r.l) * (r.b - r.t); if (s > size) { size = s; best = h; } } return best == IntPtr.Zero ? 0 : Devant(best) ? 2 : 1; }
+  public static int Reduire(uint[] pids) { int n = 0; foreach (var h in Fen(new HashSet<uint>(pids))) if (!IsIconic(h)) { ShowWindow(h, 7); n++; } return n; }
   public static int Fermer(uint[] pids) { var l = Fen(new HashSet<uint>(pids)); foreach (var h in l) PostMessage(h, 0x10, IntPtr.Zero, IntPtr.Zero); return l.Count; }
 }
 [ComImport, Guid("BCDE0395-E52F-467C-8E3D-C4579291692E")] class MMDE {}
@@ -63,7 +64,14 @@ public static class Son {
   public static int[] Lire() { var v = V(); float f; bool m; v.GetScalar(out f); v.GetMute(out m); return new int[] { (int)Math.Round(f * 100), m ? 1 : 0 }; }
   public static void Regler(int p) { var v = V(); v.SetScalar(Math.Max(0, Math.Min(100, p)) / 100f, IntPtr.Zero); v.SetMute(false, IntPtr.Zero); }
   public static void Muet(bool m) { V().SetMute(m, IntPtr.Zero); }
+  // Volume d'une seule application, comme dans le melangeur de Windows. v < 0 : lire seulement. -1 : elle ne joue aucun son.
+  public static int Appli(uint[] pids, int v) { var l = new HashSet<uint>(pids); IMMD d; var e = (IMMDE)(object)new MMDE(); if (e.GetDefaultAudioEndpoint(0, 1, out d) != 0) return -1; var id = typeof(IASM2).GUID; object o; if (d.Activate(ref id, 23, IntPtr.Zero, out o) != 0) return -1;
+    IASE s; if (((IASM2)o).GetSessionEnumerator(out s) != 0) return -1; int n, vu = -1; s.GetCount(out n); for (int k = 0; k < n; k++) { object x; if (s.GetSession(k, out x) != 0) continue; uint p; if (((IASC2)x).GetProcessId(out p) < 0 || !l.Contains(p)) continue; var a = (ISAV)x; Guid z = Guid.Empty; if (v >= 0) a.SetMasterVolume(Math.Min(100, v) / 100f, ref z); float f; a.GetMasterVolume(out f); vu = Math.Max(vu, (int)Math.Round(f * 100)); } return vu; }
 }
+[ComImport, Guid("77AA99A0-1BD6-484F-8BC7-2C654C9A9B6F"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IASM2 { int a(); int b(); [PreserveSig] int GetSessionEnumerator(out IASE e); }
+[ComImport, Guid("E2F5BB11-0570-40CA-ACDD-3AA01277DEE8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IASE { [PreserveSig] int GetCount(out int n); [PreserveSig] int GetSession(int i, [MarshalAs(UnmanagedType.IUnknown)] out object o); }
+[ComImport, Guid("BFB7FF88-7239-4FC9-8FA2-07C950BE9C6D"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface IASC2 { int a(); int b(); int c(); int d(); int e(); int f(); int g(); int h(); int i(); int j(); int k(); [PreserveSig] int GetProcessId(out uint p); }
+[ComImport, Guid("87CE5498-68D6-44E5-9215-6DA47EF883D8"), InterfaceType(ComInterfaceType.InterfaceIsIUnknown)] interface ISAV { [PreserveSig] int SetMasterVolume(float v, ref Guid g); [PreserveSig] int GetMasterVolume(out float v); }
 '@
 } else {
 $w = "$env:WINDIR\System32\WinMetadata"; $n = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
@@ -149,9 +157,11 @@ while ($null -ne ($ligne = [Console]::In.ReadLine())) {
       'inactif' { $v = [Entree]::Inactif() }
       'devant'  { $v = [Entree]::Devant([IntPtr][long]$q.a) }
       'reprendre' { $v = [Entree]::DevantPids([uint32[]]$q.a) }
+      'reduire' { $v = [Entree]::Reduire([uint32[]]$q.a) }
       'fermer'  { $v = [Entree]::Fermer([uint32[]]$q.a) }
       'son'     { $v = [Son]::Lire() }
       'volume'  { [Son]::Regler($q.a); $v = [Son]::Lire() }
+      'mixeur'  { $v = [Son]::Appli([uint32[]]$q.a.p, [int]$q.a.v) }
       'muet'    { [Son]::Muet([bool]$q.a); $v = [Son]::Lire() }
       'btradio' { $v = [Bt]::Radio() }
       'btliste' { $v = @([Bt]::Lister([bool]$q.a) | ForEach-Object { @{ id = $_[0]; nom = $_[1]; associe = $_[2] -eq '1'; connecte = $_[3] -eq '1' } }) }

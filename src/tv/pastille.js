@@ -1,0 +1,2 @@
+// Petite pastille au changement de morceau : trois secondes, puis plus rien.
+let t; window.montrer = m => { const p = document.querySelector('#p'); p.querySelector('i').style.backgroundImage = m.image ? `url(${m.image})` : ''; p.querySelector('b').textContent = m.titre; p.querySelector('em').textContent = m.artiste; clearTimeout(t); requestAnimationFrame(() => p.classList.add('on')); t = setTimeout(() => p.classList.remove('on'), 3100); };

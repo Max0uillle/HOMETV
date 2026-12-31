@@ -2,7 +2,9 @@
 const fs = require('fs'), path = require('path');
 const { console_ } = require('./consoles');
 const DEFAUT = () => ({ port: 8787, recomp: '', roms: [], sons: true, veille: 5, zoom: 125, fond: 'une', photos: [], une: null, uneDuree: 24, uneVues: [], ville: null, demarrage: true,
-  profils: [{ id: 'max', nom: 'Max', couleur: '#1f49e0', photo: '', page: '', vu: 3 }, { id: 'leonie', nom: 'Léonie', couleur: '#a04bff', photo: '', page: '', vu: 2 }, { id: 'fabien-amandine', nom: 'Fabien & Amandine', couleur: '#1d8fe0', photo: '', page: '', vu: 1 }] });
+  profils: [{ id: 'max', nom: 'Max', couleur: '#1f49e0', photo: '', page: '', vu: 3 }, { id: 'leonie', nom: 'Léonie', couleur: '#a04bff', photo: '', page: '', vu: 2 }, { id: 'fabien-amandine', nom: 'Fabien & Amandine', couleur: '#1d8fe0', photo: '', page: '', vu: 1 }],
+  // Spotify : Fabien et Amandine ont chacun leur compte. Max et Léonie gardent leur profil commun.
+  comptes: [{ id: 'fabien', nom: 'Fabien', couleur: '#1d8fe0', photo: '' }, { id: 'amandine', nom: 'Amandine', couleur: '#d14bb8', photo: '' }] });
 class Reglages {
   constructor(dossier) { this.f = path.join(dossier, 'reglages.json'); fs.mkdirSync(dossier, { recursive: true }); this.neuf = !fs.existsSync(this.f); this.v = DEFAUT();
     for (const f of [this.f, this.f + '.sauvegarde']) try { this.v = { ...this.v, ...JSON.parse(fs.readFileSync(f, 'utf8')) }; break; } catch {} }
