@@ -1,7 +1,7 @@
 // Réglages enregistrés et détection des emplacements sur le PC.
 const fs = require('fs'), path = require('path');
 const { console_ } = require('./consoles');
-const DEFAUT = () => ({ port: 8787, recomp: '', roms: [], sons: true, veille: 5, demarrage: true,
+const DEFAUT = () => ({ port: 8787, recomp: '', roms: [], sons: true, veille: 5, zoom: 125, demarrage: true,
   profils: [{ id: 'max', nom: 'Max', couleur: '#1f49e0', photo: '', page: '', vu: 3 }, { id: 'leonie', nom: 'Léonie', couleur: '#a04bff', photo: '', page: '', vu: 2 }, { id: 'fabien-amandine', nom: 'Fabien & Amandine', couleur: '#1d8fe0', photo: '', page: '', vu: 1 }] });
 class Reglages {
   constructor(dossier) { this.f = path.join(dossier, 'reglages.json'); fs.mkdirSync(dossier, { recursive: true }); this.neuf = !fs.existsSync(this.f); this.v = DEFAUT();

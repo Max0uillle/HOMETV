@@ -1,5 +1,5 @@
 ﻿# Pilote Windows de HOMETV : reçoit une commande JSON par ligne et répond une ligne JSON.
-param([string]$Role = 'entree')
+param([string]$Role = 'entree', [int]$Parent = 0)
 $ErrorActionPreference = 'Stop'
 [Console]::InputEncoding = New-Object Text.UTF8Encoding $false
 [Console]::OutputEncoding = New-Object Text.UTF8Encoding $false
@@ -100,6 +100,37 @@ if ($res.Errors.HasErrors) { throw (($res.Errors | Select-Object -First 4 | ForE
 [void][Reflection.Assembly]::Load([IO.File]::ReadAllBytes($o.OutputAssembly))
 Remove-Item $o.OutputAssembly -ErrorAction SilentlyContinue
 }
+if ($Role -eq 'barre' -or $Role -eq 'garde') {
+# Masque la barre des taches le temps de la session, sans toucher aux reglages enregistres de Windows.
+Add-Type -TypeDefinition @'
+using System; using System.Runtime.InteropServices;
+public static class Barre {
+  [StructLayout(LayoutKind.Sequential)] public struct R { public int l, t, r, b; }
+  [StructLayout(LayoutKind.Sequential)] struct AB { public int size; public IntPtr h; public uint msg, edge; public R rc; public IntPtr p; }
+  [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+  [DllImport("user32.dll", CharSet=CharSet.Unicode)] static extern IntPtr FindWindow(string c, string n);
+  [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int c);
+  [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+  [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out R r);
+  [DllImport("user32.dll")] static extern int GetSystemMetrics(int i);
+  [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint a, uint b, ref R r, uint f);
+  [DllImport("shell32.dll")] static extern IntPtr SHAppBarMessage(uint m, ref AB d);
+  static bool dpi = SetProcessDPIAware();
+  static void Zone(R v) { R z = new R(); SystemParametersInfo(0x30, 0, ref z, 0); if (z.l != v.l || z.t != v.t || z.r != v.r || z.b != v.b) SystemParametersInfo(0x2F, 0, ref v, 2); }
+  static R Ecran() { R e = new R(); e.r = GetSystemMetrics(0); e.b = GetSystemMetrics(1); return e; }
+  public static string Lire() { R z = new R(); SystemParametersInfo(0x30, 0, ref z, 0); return (IsWindowVisible(FindWindow("Shell_TrayWnd", null)) ? "visible " : "masquee ") + z.l + "," + z.t + "," + z.r + "," + z.b; }
+  public static bool Montrer(bool oui) {
+    IntPtr h = FindWindow("Shell_TrayWnd", null); if (h == IntPtr.Zero) return false; R e = Ecran();
+    if (!oui) { if (IsWindowVisible(h)) ShowWindow(h, 0); Zone(e); return true; }
+    if (!IsWindowVisible(h)) ShowWindow(h, 8);
+    AB d = new AB(); d.size = Marshal.SizeOf(typeof(AB)); if (((long)SHAppBarMessage(4, ref d) & 1) == 0) { R b; GetWindowRect(h, out b); if (b.b >= e.b && b.t > e.b / 2) e.b = b.t; else if (b.t <= 0 && b.b < e.b / 2) e.t = b.b; }
+    Zone(e); return true; }
+}
+'@
+}
+# Le gardien vit hors de HOMETV : si HOMETV est coupe net, c'est lui qui remet la barre.
+if ($Role -eq 'garde') { try { Wait-Process -Id $Parent -ErrorAction Stop } catch {}; [void][Barre]::Montrer($true); exit }
+if ($Role -eq 'barre' -and $Parent) { Start-Process -FilePath (Join-Path $PSHOME 'powershell.exe') -WindowStyle Hidden -ArgumentList "-NoProfile -NonInteractive -ExecutionPolicy Bypass -File `"$PSCommandPath`" -Role garde -Parent $Parent" }
 [Console]::Out.WriteLine('{"pret":true}'); [Console]::Out.Flush()
 while ($null -ne ($ligne = [Console]::In.ReadLine())) {
   $q = $null
@@ -113,6 +144,8 @@ while ($null -ne ($ligne = [Console]::In.ReadLine())) {
       'molette' { [Entree]::Molette($q.a) }
       'avant'   { $v = (Get-Process -Id ([Entree]::Avant()) -ErrorAction SilentlyContinue).ProcessName }
       'procs'   { $v = [Entree]::Liste() }
+      'barre'   { $v = [Barre]::Montrer([bool]$q.a) }
+      'barreLire' { $v = [Barre]::Lire() }
       'inactif' { $v = [Entree]::Inactif() }
       'devant'  { $v = [Entree]::Devant([IntPtr][long]$q.a) }
       'reprendre' { $v = [Entree]::DevantPids([uint32[]]$q.a) }
@@ -130,3 +163,5 @@ while ($null -ne ($ligne = [Console]::In.ReadLine())) {
   } catch { $e = $_.Exception; while ($e.InnerException) { $e = $e.InnerException }; $r = @{ i = $q.i; e = $e.Message } }
   [Console]::Out.WriteLine((ConvertTo-Json $r -Compress -Depth 5)); [Console]::Out.Flush()
 }
+# HOMETV s'est ferme, normalement ou non : la barre des taches revient toujours.
+if ($Role -eq 'barre') { [void][Barre]::Montrer($true) }

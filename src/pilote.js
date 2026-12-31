@@ -5,7 +5,7 @@ const script = path.join(__dirname, 'pilote.ps1').replace('app.asar' + path.sep,
 class Pilote {
   constructor(role) { this.role = role; this.n = 0; this.att = new Map(); this.fin = false; }
   demarrer() {
-    const p = this.p = spawn(path.join(process.env.SystemRoot || 'C:/Windows', 'System32/WindowsPowerShell/v1.0/powershell.exe'), ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, '-Role', this.role], { windowsHide: true });
+    const p = this.p = spawn(path.join(process.env.SystemRoot || 'C:/Windows', 'System32/WindowsPowerShell/v1.0/powershell.exe'), ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, '-Role', this.role, '-Parent', String(process.pid)], { windowsHide: true });
     let tampon = ''; this.erreur = '';
     p.stdout.setEncoding('utf8'); p.stderr.setEncoding('utf8');
     p.stderr.on('data', d => { this.erreur = (this.erreur + d).slice(-3000); });
@@ -22,6 +22,6 @@ class Pilote {
       const t = setTimeout(() => { this.att.delete(i); non(new Error('Windows ne répond pas')); }, delai);
       this.att.set(i, { oui, non, t }); this.p.stdin.write(JSON.stringify({ i, c, a }) + '\n'); });
   }
-  arreter() { this.fin = true; if (this.p) this.p.kill(); }
+  arreter() { this.fin = true; if (!this.p) return; if (this.role === 'barre') { this.p.stdin.end(); } else this.p.kill(); }
 }
 module.exports = { Pilote };
